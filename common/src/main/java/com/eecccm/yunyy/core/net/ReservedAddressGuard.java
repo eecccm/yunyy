@@ -46,7 +46,43 @@ public final class ReservedAddressGuard {
    }
 
    /** 缓存条目：判定结果 + 过期时间戳。 */
-   private record Entry(boolean allowed, long expiresAtMillis) {
+   private static final class Entry {
+      private final boolean allowed;
+      private final long expiresAtMillis;
+
+      public Entry(boolean allowed, long expiresAtMillis) {
+         this.allowed = allowed;
+         this.expiresAtMillis = expiresAtMillis;
+      }
+
+      public boolean allowed() {
+         return allowed;
+      }
+      public long expiresAtMillis() {
+         return expiresAtMillis;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Entry that = (Entry) other;
+         return allowed == that.allowed && expiresAtMillis == that.expiresAtMillis;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(allowed, expiresAtMillis);
+      }
+
+      @Override
+      public String toString() {
+         return "Entry(" + "allowed=" + allowed + ", " + "expiresAtMillis=" + expiresAtMillis + ")";
+      }
    }
 
    private static final Map<String, Entry> CACHE = new ConcurrentHashMap<>();
@@ -59,7 +95,7 @@ public final class ReservedAddressGuard {
     * 供初始请求、重定向目标、下载目标三处统一调用。
     */
    public static boolean isPublicReachable(String host) {
-      if (host == null || host.isBlank()) {
+      if (host == null || host.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return false;
       }
       String key = host.trim().toLowerCase();
@@ -69,8 +105,22 @@ public final class ReservedAddressGuard {
          return cached.allowed();
       }
       boolean allowed = resolveAndCheck(key);
+      evictIfNeeded(now);
       CACHE.put(key, new Entry(allowed, now + ttlMillis()));
       return allowed;
+   }
+
+   /** CACHE 容量上限：超过即先清过期条目；仍超限则整体清空，防止长期运行下无界膨胀。 */
+   private static final int CACHE_SOFT_LIMIT = 1024;
+
+   private static void evictIfNeeded(long now) {
+      if (CACHE.size() < CACHE_SOFT_LIMIT) {
+         return;
+      }
+      CACHE.entrySet().removeIf(e -> e.getValue().expiresAtMillis() <= now);
+      if (CACHE.size() >= CACHE_SOFT_LIMIT) {
+         CACHE.clear();
+      }
    }
 
    private static long ttlMillis() {
@@ -141,49 +191,68 @@ public final class ReservedAddressGuard {
       // IPv4: 0.0.0.0/8、10/8、172.16/12、192.168/16、100.64/10、192.0.0/24、
       // 169.254/16、198.18/15、198.51.100/24、203.0.113/24、224/4 组播、240/4 保留。
       if (raw.length == 4) {
-         long a = raw[0] & 0xff;
-         long b = raw[1] & 0xff;
-         long c = raw[2] & 0xff;
-         if (a == 0L || a == 10L || a == 127L) {
-            return true;
-         }
-         if (a == 169L && b >= 254L) {
-            return true;
-         }
-         if (a == 172L && b >= 16L && b <= 31L) {
-            return true;
-         }
-         if (a == 192L && b == 168L) {
-            return true;
-         }
-         if (a == 100L && b >= 64L && b <= 127L) {
-            return true;
-         }
-         if (a == 192L && b == 0L && c == 0L) {
-            return true;
-         }
-         if (a == 198L && (b == 18L || b == 19L)) {
-            return true;
-         }
-         if (a == 198L && b == 51L && c == 100L) {
-            return true;
-         }
-         if (a == 203L && b == 0L && c == 113L) {
-            return true;
-         }
-         if (a >= 224L) {
-            return true;
-         }
-         return false;
+         return isReservedIpv4(raw[0] & 0xff, raw[1] & 0xff, raw[2] & 0xff);
       }
-      // IPv6：环回 ::1、链路本地 fe80::/10、唯一本地 fc/fd、组播 ff。
+      // IPv4 映射的 IPv6 地址 ::ffff:a.b.c.d：前 10 字节全 0、第 11-12 字节 0xFF。
+      // 纯 IPv6 写法的映射地址不会被 JDK 规范化为 Inet4Address，若不在此还原后 4 字节
+      // 按 IPv4 判定，::ffff:127.0.0.1 / ::ffff:169.254.169.254 等会绕过保留段检查。
+      if (raw.length == 16) {
+         boolean mapped = true;
+         for (int i = 0; i < 10; i++) {
+            if (raw[i] != 0) {
+               mapped = false;
+               break;
+            }
+         }
+         if (mapped && (raw[10] & 0xff) == 0xff && (raw[11] & 0xff) == 0xff) {
+            return isReservedIpv4(raw[12] & 0xff, raw[13] & 0xff, raw[14] & 0xff);
+         }
+      }
+      // IPv6：环回 ::1、链路本地 fe80::/10（fe80–febf）、唯一本地 fc/fd、组播 ff。
       String hostAddress = address.getHostAddress();
       if (hostAddress != null) {
          String lower = hostAddress.toLowerCase();
          if ("::1".equals(lower) || lower.startsWith("fc") || lower.startsWith("fd")
-               || lower.startsWith("fe80") || lower.startsWith("ff")) {
+               || lower.startsWith("fe8") || lower.startsWith("fe9")
+               || lower.startsWith("fea") || lower.startsWith("feb")
+               || lower.startsWith("ff")) {
             return true;
          }
+      }
+      return false;
+   }
+
+   /** IPv4 保留 / 内网 / 环回 / 组播 / 保留段判定（供原生 IPv4 与 IPv4 映射地址共用）。 */
+   private static boolean isReservedIpv4(long a, long b, long c) {
+      if (a == 0L || a == 10L || a == 127L) {
+         return true;
+      }
+      if (a == 169L && b >= 254L) {
+         return true;
+      }
+      if (a == 172L && b >= 16L && b <= 31L) {
+         return true;
+      }
+      if (a == 192L && b == 168L) {
+         return true;
+      }
+      if (a == 100L && b >= 64L && b <= 127L) {
+         return true;
+      }
+      if (a == 192L && b == 0L && c == 0L) {
+         return true;
+      }
+      if (a == 198L && (b == 18L || b == 19L)) {
+         return true;
+      }
+      if (a == 198L && b == 51L && c == 100L) {
+         return true;
+      }
+      if (a == 203L && b == 0L && c == 113L) {
+         return true;
+      }
+      if (a >= 224L) {
+         return true;
       }
       return false;
    }

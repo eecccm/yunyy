@@ -57,7 +57,7 @@ public final class AudioBridgeOptions {
          on = Boolean.parseBoolean(p.getProperty("enabled", "false"));
          host = p.getProperty("host", "127.0.0.1").trim();
          port = Integer.parseInt(p.getProperty("port", "7897").trim());
-         if (host.isBlank() || port < 1 || port > 65535) {
+         if (host.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || port < 1 || port > 65535) {
             throw new IllegalArgumentException("invalid proxy address");
          }
          if (on) {
@@ -78,7 +78,18 @@ public final class AudioBridgeOptions {
    }
 
    public static ProxySelector proxySelector() {
-      return ProxySelector.of(InetSocketAddress.createUnresolved(host, port));
+      return new ProxySelector() {
+         @Override
+         public java.util.List<Proxy> select(java.net.URI uri) {
+            return java.util.Collections.singletonList(
+                  new Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(host, port)));
+         }
+      
+         @Override
+         public void connectFailed(java.net.URI uri, java.net.SocketAddress address, java.io.IOException failure) {
+            TraceLog.warn("音频代理不可用，已跳过：" + address, failure);
+         }
+      };
    }
 
    /** 首次运行写入默认配置（直连）。 */

@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -40,7 +41,7 @@ public final class SearchScreen extends ScrollFrame {
    private final Screen parent;
    private final String initialQuery;
    private EditBox queryBox;
-   private List<SongEntry> results = List.of();
+   private List<SongEntry> results = java.util.Collections.emptyList();
    private int page;
    private boolean hasMore;
    private String searchedQuery = "";
@@ -59,7 +60,7 @@ public final class SearchScreen extends ScrollFrame {
       super(Component.translatable("yunyy.search.title_with", VendorRegistry.activeVendor().label));
       this.parent = parent;
       this.initialQuery = initialQuery == null ? "" : initialQuery.trim();
-      this.autoSearch = !this.initialQuery.isBlank();
+      this.autoSearch = !this.initialQuery.codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
    }
 
    protected void init() {
@@ -126,9 +127,9 @@ public final class SearchScreen extends ScrollFrame {
    }
 
    private void requestPage(int targetPage) {
-      if (targetPage >= 0 && !this.searchedQuery.isBlank()) {
+      if (targetPage >= 0 && !this.searchedQuery.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          this.searching = true;
-         this.results = List.of();
+         this.results = java.util.Collections.emptyList();
          this.status = Component.translatable("yunyy.search.status_loading", VendorRegistry.activeVendor().label, targetPage + 1).getString();
          this.statusColor = -137;
          int serial = ++this.requestSerial;
@@ -142,12 +143,12 @@ public final class SearchScreen extends ScrollFrame {
       if (serial == this.requestSerial) {
          this.searching = false;
          if (error != null) {
-            this.results = List.of();
+            this.results = java.util.Collections.emptyList();
             this.hasMore = false;
             this.status = ErrorMessages.text(error);
             this.statusColor = -34953;
          } else {
-            this.results = found == null ? List.of() : List.copyOf(found);
+            this.results = found == null ? java.util.Collections.emptyList() : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(found));
             this.page = targetPage;
             this.hasMore = this.results.size() == 10;
             this.status = this.results.isEmpty()
@@ -187,11 +188,14 @@ public final class SearchScreen extends ScrollFrame {
    }
 
    private static String publicFallback(MusicVendor provider, String id) {
-      return switch (provider) {
-         case KUGOU -> "https://trackerlite.kugou.com/i/ipredirect?hash=" + id;
-         case QQ -> "";
-         default -> "https://music.163.com/song/media/outer/url?id=" + id + ".mp3";
-      };
+      switch (provider) {
+         case KUGOU:
+            return "https://trackerlite.kugou.com/i/ipredirect?hash=" + id;
+         case QQ:
+            return "";
+         default:
+            return "https://music.163.com/song/media/outer/url?id=" + id + ".mp3";
+      }
    }
 
    private void submit(SongEntry song) {
@@ -238,6 +242,6 @@ public final class SearchScreen extends ScrollFrame {
 
    private static String format(long millis) {
       long seconds = Math.max(0L, millis / 1000L);
-      return "%d:%02d".formatted(seconds / 60L, seconds % 60L);
+      return String.format("%d:%02d", seconds / 60L, seconds % 60L);
    }
 }

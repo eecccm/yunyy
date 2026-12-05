@@ -1,0 +1,3 @@
+rootProject.name = 'yunyy-mv-e0d-forge'
+
+// 粒度是 (代,加载器)：同代不同加载器的 Gradle 主版本要求互斥。

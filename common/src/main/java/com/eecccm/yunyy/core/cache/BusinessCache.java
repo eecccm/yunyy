@@ -59,7 +59,43 @@ public final class BusinessCache {
       }
    }
 
-   private record Entry<T>(T value, long expiresAtMillis) {
+   private static final class Entry<T> {
+      private final T value;
+      private final long expiresAtMillis;
+
+      public Entry(T value, long expiresAtMillis) {
+         this.value = value;
+         this.expiresAtMillis = expiresAtMillis;
+      }
+
+      public T value() {
+         return value;
+      }
+      public long expiresAtMillis() {
+         return expiresAtMillis;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Entry<?> that = (Entry<?>) other;
+         return java.util.Objects.equals(value, that.value) && expiresAtMillis == that.expiresAtMillis;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(value, expiresAtMillis);
+      }
+
+      @Override
+      public String toString() {
+         return "Entry(" + "value=" + value + ", " + "expiresAtMillis=" + expiresAtMillis + ")";
+      }
    }
 
    private static final Map<Group, ConcurrentHashMap<String, Entry<?>>> STORES = new EnumMap<>(Group.class);

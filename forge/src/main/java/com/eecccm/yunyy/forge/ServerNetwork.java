@@ -193,12 +193,14 @@ public final class ServerNetwork implements ServerCore.Net {
       TickEvent.ServerTickEvent.Post.BUS.addListener((TickEvent.ServerTickEvent.Post event) ->
          ServerCore.onTick(event.server()));
       PlayerEvent.PlayerLoggedInEvent.BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
-         if (event.getEntity() instanceof ServerPlayer player) {
+         if (event.getEntity() instanceof ServerPlayer) {
+         ServerPlayer player = (ServerPlayer) event.getEntity();
             ServerCore.onPlayerJoin(serverOf(player), player);
          }
       });
       PlayerEvent.PlayerLoggedOutEvent.BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
-         if (event.getEntity() instanceof ServerPlayer player) {
+         if (event.getEntity() instanceof ServerPlayer) {
+         ServerPlayer player = (ServerPlayer) event.getEntity();
             ServerCore.onPlayerLeave(serverOf(player), player);
          }
       });

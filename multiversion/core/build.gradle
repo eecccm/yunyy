@@ -1,0 +1,33 @@
+// core：yunyy 的全部业务逻辑，零 Minecraft 依赖。
+//
+// 语言级别固定 Java 8 —— 这是所有代复用的前提。任何 Java 9+ API 出现在
+// 这里都会让 1.12.2 起的构建失败，因此本模块的 build 必须能独立通过。
+
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+}
+
+sourceSets {
+    main {
+        java.srcDir '../src/main/java'
+        resources.srcDir '../src/main/resources'
+    }
+}
+
+dependencies {
+    // core 层唯一允许的第三方依赖。gson 2.10.1 支持 Java 8。
+    api 'com.google.code.gson:gson:2.10.1'
+}
+
+jar {
+    archiveFileName = "yunyy-core-${project.version}.jar"
+}

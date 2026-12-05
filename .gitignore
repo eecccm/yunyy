@@ -25,3 +25,16 @@ Thumbs.db
 # ===== 本地配置（不提交本机路径）=====
 *.local
 local.properties
+
+# ===== 多版本骨架：权威缓存 / 探针 / 临时产物 / 备份 =====
+multiversion/.cache/
+multiversion/.probe-*/
+multiversion/**/__pycache__/
+*.pyc
+multiversion/verify_logs_*/
+multiversion/*.bak
+multiversion/*.bak.json
+multiversion/*.json.bak
+multiversion/tools/*.bak.py
+multiversion/tools/*.py.bak
+multiversion/targets.yml

@@ -85,6 +85,8 @@ public final class LyricPreferences {
       } catch (Exception e) {
          TraceLog.warn("无法读取歌词 HUD 配置，已使用默认值", e);
       }
+      FeatureSwitch.lyricTranslation = showTranslation;
+      FeatureSwitch.lyricRomaji = showRomaji;
    }
 
    public static double scale() {

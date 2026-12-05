@@ -15,12 +15,14 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
 import com.eecccm.yunyy.core.platform.VendorRegistry;
 import com.eecccm.yunyy.core.platform.MusicVendor;
 import com.eecccm.yunyy.core.config.FeatureSwitch;
+import com.eecccm.yunyy.core.crypto.VaultHub;
 import com.eecccm.yunyy.core.history.VipAuditLog;
 import com.eecccm.yunyy.mccore.util.DisplayNames;
 import com.eecccm.yunyy.mccore.util.ErrorMessages;
@@ -38,6 +40,15 @@ public final class ProfileScreen extends ScrollFrame {
    public ProfileScreen(Screen parent) {
       super(Component.translatable("yunyy.account.title"));
       this.parent = parent;
+      // 若本次启动检测到设备码不匹配并已重置本地凭证，用明确的提示覆盖默认状态，
+      // 让玩家知道"凭证被清空"是设备绑定触发而非模组故障。
+      if (VaultHub.isPendingRelogin()) {
+         String reason = VaultHub.resetReasonKey();
+         Component reasonComp = Component.translatable(
+               "yunyy.account.reset_reason." + (reason.isEmpty() ? "device_mismatch" : reason));
+         this.status = Component.translatable("yunyy.error.device_mismatch", reasonComp);
+         this.statusColor = -34953;
+      }
    }
 
    protected void init() {
@@ -52,7 +63,7 @@ public final class ProfileScreen extends ScrollFrame {
       int x = this.width / 2 - (bw * 2 + gap) / 2;
       int y = this.height / 2 - 92;
       // 7 行按钮：扫码/密码/导入/检查/游客模式/退出/返回（VIP 开关与设备指纹已并入 HUD 设置的调试模式区域）
-      int rows = 7;
+      int rows = 9;
       int contentBottom = y + 58 + rows * 26 + 20;
       this.scrollPanel.setViewport(x - 8, y - 10, x + bw * 2 + gap + 8, Math.min(contentBottom + 4, this.height - 8));
       this.scrollPanel.setContentHeight(contentBottom + 4 - (y - 10));

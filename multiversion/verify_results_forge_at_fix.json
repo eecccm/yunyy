@@ -1,0 +1,29 @@
+[
+  {
+    "name": "e8-forge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 10.0,
+    "reason": ""
+  },
+  {
+    "name": "e9-forge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 9.4,
+    "reason": ""
+  },
+  {
+    "name": "e10-forge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 8.9,
+    "reason": ""
+  }
+]

@@ -31,9 +31,9 @@ import com.google.gson.JsonParser;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpClient;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -95,10 +95,10 @@ public final class QrFlow {
       JsonObject resp = postEncrypted("/api/login/qrcode/unikey", data);
       int code = asInt(resp, "code", 0);
       String unikey = asText(resp, "unikey");
-      if (unikey.isBlank() && resp.has("data") && resp.get("data").isJsonObject()) {
+      if (unikey.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && resp.has("data") && resp.get("data").isJsonObject()) {
          unikey = asText(resp.getAsJsonObject("data"), "unikey");
       }
-      if (code != 200 || unikey.isBlank()) {
+      if (code != 200 || unikey.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          TraceLog.warn("网易云未返回二维码 key：code={}", code);
          throw new VendorException(VendorError.QR_KEY_MISSING, MusicVendor.NETEASE.label);
       }
@@ -110,7 +110,7 @@ public final class QrFlow {
 
    /** 轮询登录状态；成功后返回的 cookie 即登录凭证。 */
    public PollResult poll() throws Exception {
-      if (sessionKey.isBlank() || finalized.get()) {
+      if (sessionKey.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || finalized.get()) {
          throw new VendorException(VendorError.QR_SESSION_MISSING);
       }
       JsonObject data = new JsonObject();
@@ -121,17 +121,28 @@ public final class QrFlow {
       int code = asInt(resp, "code", 0);
       String message = asText(resp, "message");
       String returnedCookie = asText(resp, "cookie");
-      if (!returnedCookie.isBlank()) {
+      if (!returnedCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          absorbCookieLine(returnedCookie);
       }
-      TraceLog.info("网易云扫码登录状态：{}{}", code, message.isBlank() ? "" : "（" + message + "）");
-      PollResult result = switch (code) {
-         case 801 -> PollResult.waiting();
-         case 802 -> PollResult.scanned();
-         case 803 -> PollResult.success(cookieLine());
-         case 800 -> PollResult.expired();
-         default -> PollResult.failed(VendorError.UNKNOWN);
-      };
+      TraceLog.info("网易云扫码登录状态：{}{}", code, message.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : "（" + message + "）");
+      PollResult result;
+      switch (code) {
+         case 801:
+            result = PollResult.waiting();
+            break;
+         case 802:
+            result = PollResult.scanned();
+            break;
+         case 803:
+            result = PollResult.success(cookieLine());
+            break;
+         case 800:
+            result = PollResult.expired();
+            break;
+         default:
+            result = PollResult.failed(VendorError.UNKNOWN);
+            break;
+      }
       // 成功 / 过期 / 失败后原子消耗该会话，禁止同一二维码 key 被重复轮询换取凭证。
       if (result.stage() != QrStage.WAIT_SCAN && result.stage() != QrStage.SCANNED) {
          finalized.set(true);
@@ -187,7 +198,7 @@ public final class QrFlow {
       header.addProperty("osver", OS_VER);
       header.addProperty("deviceId", deviceToken);
       header.addProperty("requestId",
-            System.currentTimeMillis() + "_" + "%04d".formatted(RANDOM.nextInt(10000)));
+            System.currentTimeMillis() + "_" + String.format("%04d", RANDOM.nextInt(10000)));
       return header;
    }
 
@@ -208,7 +219,7 @@ public final class QrFlow {
       if (eq > 0) {
          String name = part.substring(0, eq).trim();
          String value = part.substring(eq + 1).trim();
-         if (!name.isBlank() && !value.isBlank()) {
+         if (!name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !value.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             jar.put(name, value);
          }
       }
@@ -216,7 +227,7 @@ public final class QrFlow {
 
    private String cookieLine() {
       return String.join("; ", jar.entrySet().stream()
-            .map(e -> e.getKey() + "=" + e.getValue()).toList());
+            .map(e -> e.getKey() + "=" + e.getValue()).collect(java.util.stream.Collectors.toList()));
    }
 
    /** 网易云 EAPI 加密：MD5 摘要拼接后 AES/ECB 加密。 */
@@ -239,13 +250,13 @@ public final class QrFlow {
    private static String toHex(byte[] data) {
       StringBuilder sb = new StringBuilder(data.length * 2);
       for (byte b : data) {
-         sb.append("%02x".formatted(b & 0xFF));
+         sb.append(String.format("%02x", b & 0xFF));
       }
       return sb.toString();
    }
 
    private static String encode(String value) {
-      return URLEncoder.encode(value, StandardCharsets.UTF_8);
+      return com.eecccm.yunyy.core.crypto.SecretCipher.urlEncode(value);
    }
 
    private static int asInt(JsonObject obj, String key, int fallback) {
@@ -265,14 +276,92 @@ public final class QrFlow {
    }
 
    /** 扫码 URL 创建结果。 */
-   public record BeginResult(String url) {
+   public static final class BeginResult {
+      private final String url;
+
+      public BeginResult(String url) {
+         this.url = url;
+      }
+
+      public String url() {
+         return url;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         BeginResult that = (BeginResult) other;
+         return java.util.Objects.equals(url, that.url);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(url);
+      }
+
+      @Override
+      public String toString() {
+         return "BeginResult(" + "url=" + url + ")";
+      }
    }
 
    /**
     * 轮询结果：阶段 + 中性错误码 + 结构化参数 + 登录 cookie。界面按 {@link QrStage}
     * 映射语言模板，不消费原始中文状态句子。
     */
-   public record PollResult(QrStage stage, VendorError error, Object[] args, String cookie) {
+   public static final class PollResult {
+      private final QrStage stage;
+      private final VendorError error;
+      private final Object[] args;
+      private final String cookie;
+
+      public PollResult(QrStage stage, VendorError error, Object[] args, String cookie) {
+         this.stage = stage;
+         this.error = error;
+         this.args = args;
+         this.cookie = cookie;
+      }
+
+      public QrStage stage() {
+         return stage;
+      }
+      public VendorError error() {
+         return error;
+      }
+      public Object[] args() {
+         return args;
+      }
+      public String cookie() {
+         return cookie;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         PollResult that = (PollResult) other;
+         return java.util.Objects.equals(stage, that.stage) && java.util.Objects.equals(error, that.error) && java.util.Objects.equals(args, that.args) && java.util.Objects.equals(cookie, that.cookie);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(stage, error, args, cookie);
+      }
+
+      @Override
+      public String toString() {
+         return "PollResult(" + "stage=" + stage + ", " + "error=" + error + ", " + "args=" + args + ", " + "cookie=" + cookie + ")";
+      }
+
 
       public static PollResult waiting() {
          return new PollResult(QrStage.WAIT_SCAN, null, new Object[0], "");
@@ -294,5 +383,6 @@ public final class QrFlow {
          return new PollResult(QrStage.FAILED, error == null ? VendorError.UNKNOWN : error,
                args == null ? new Object[0] : args, "");
       }
+   
    }
 }

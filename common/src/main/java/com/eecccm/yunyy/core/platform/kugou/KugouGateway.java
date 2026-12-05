@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.core.platform.kugou;
@@ -39,8 +40,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -111,25 +112,63 @@ public final class KugouGateway implements VendorGateway {
    private String devName = "SM-G9910";
    // WebGL 指纹哈希（32 位 hex，设备完整性校验的一部分）
    private String webglHash = "";
-   // 显示VIP状态开关（默认开；关闭时检查账号状态只返回昵称，不请求 VIP 接口）
-   private volatile boolean vipProbe = true;
+   // 显示VIP状态开关（默认关；关闭时检查账号状态只返回昵称，不请求 VIP 接口）
+   private volatile boolean vipProbe = false;
 
    /** 流地址短 TTL 缓存（5 分钟，对齐网易云 STREAM_CACHE）；仅缓存成功非空、非 fallback 的最终播放地址；登出清空。 */
    private static final long STREAM_CACHE_MILLIS = Duration.ofMinutes(5L).toMillis();
    private final Map<String, CachedStream> streamCache = new ConcurrentHashMap<>();
 
-   private record CachedStream(String url, long resolvedAtMillis) {
+   private static final class CachedStream {
+      private final String url;
+      private final long resolvedAtMillis;
+
+      public CachedStream(String url, long resolvedAtMillis) {
+         this.url = url;
+         this.resolvedAtMillis = resolvedAtMillis;
+      }
+
+      public String url() {
+         return url;
+      }
+      public long resolvedAtMillis() {
+         return resolvedAtMillis;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         CachedStream that = (CachedStream) other;
+         return java.util.Objects.equals(url, that.url) && resolvedAtMillis == that.resolvedAtMillis;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(url, resolvedAtMillis);
+      }
+
+      @Override
+      public String toString() {
+         return "CachedStream(" + "url=" + url + ", " + "resolvedAtMillis=" + resolvedAtMillis + ")";
+      }
    }
 
    /**
-    * 指纹可信度标记（T-01B）：仅当指纹来自用户手动粘贴（{@link #setFingerprint}）或平台
-    * register_dev 服务端下发时才置 true；构造时随机生成、{@link #ensureDeviceFingerprint()}
-    * 随机补齐均不可信。不可信时 VIP 探测不携带这套伪造指纹，也不据此伪造会员结论。
+    * 指纹可信度标记（T-01B）：仅当指纹来自用户手动粘贴（{@link #setFingerprint}）、
+    * 用户授权生成（{@link #markFingerprintTrusted()}，由"获取设备指纹/确认开启 VIP"触发），
+    * 或平台 register_dev 服务端下发时才置 true；构造时随机生成、{@link #ensureDeviceFingerprint()}
+    * 随机补齐、以及从配置文件回读均不可信。不可信时 VIP 探测不携带这套伪造指纹，
+    * 也不据此伪造会员结论。
     */
    private volatile boolean fingerprintTrusted = false;
 
    /** 平台风控 / 设备完整性拦截错误码（命中后停止变体重试，上抛 RISK_CONTROLLED）。 */
-   private static final Set<Integer> RISK_CODES = Set.of(20017, 20018, 20006, 8821);
+   private static final Set<Integer> RISK_CODES = java.util.Collections.unmodifiableSet(new java.util.HashSet<Integer>(java.util.Arrays.asList(20017, 20018, 20006, 8821)));
 
    /** freeOnly（游客模式，T-02）：开启后不发起登录态 / 权益类接口，出站不携带 token / dfid。 */
    private static boolean freeOnly() {
@@ -231,33 +270,58 @@ public final class KugouGateway implements VendorGateway {
          registerDevice();
       } catch (Exception e) {
          TraceLog.warn("KG restoreSession 设备注册失败，回退保存 dfid", e);
-         if (savedDfid != null && !savedDfid.isBlank() && savedDfid.length() >= 8) {
+         if (savedDfid != null && !savedDfid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && savedDfid.length() >= 8) {
             this.dfid = savedDfid;
          }
       }
    }
 
    /** 设置完整设备指纹（可手动粘贴酷狗客户端 Cookie/指纹覆盖，解决用户信息/VIP 接口 20006/20018/20017 校验失败）。
-    *  空值保留原值；只要任一字段被手动填入，即标记指纹可信（T-01B：手动粘贴是唯一可信来源）。 */
+    *  空值保留原值；只要任一字段被手动填入，即标记指纹可信（T-01B：手动粘贴是可信来源之一）。 */
    public void setFingerprint(String dfid, String mid, String guid, String mac, String webgl) {
       boolean trusted = false;
-      if (dfid != null && !dfid.isBlank() && dfid.length() >= 8) { this.dfid = dfid.trim(); trusted = true; }
-      if (mid != null && !mid.isBlank() && mid.length() >= 8) { this.mid = mid.trim(); trusted = true; }
-      if (guid != null && !guid.isBlank()) { this.devGuid = guid.trim(); trusted = true; }
-      if (mac != null && !mac.isBlank()) { this.devMac = mac.trim(); trusted = true; }
-      if (webgl != null && !webgl.isBlank()) { this.webglHash = webgl.trim(); trusted = true; }
+      if (dfid != null && !dfid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && dfid.length() >= 8) { this.dfid = dfid.trim(); trusted = true; }
+      if (mid != null && !mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && mid.length() >= 8) { this.mid = mid.trim(); trusted = true; }
+      if (guid != null && !guid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) { this.devGuid = guid.trim(); trusted = true; }
+      if (mac != null && !mac.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) { this.devMac = mac.trim(); trusted = true; }
+      if (webgl != null && !webgl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) { this.webglHash = webgl.trim(); trusted = true; }
       if (trusted) {
          this.fingerprintTrusted = true;
       }
    }
 
+   /** 载入本地保存的指纹字段（T-01B）。
+    *  {@code trusted} 由调用方依据「用户是否授权」决定，而不是「磁盘上有没有值」：
+    *  否则「随机生成 → 落盘 → 读回」一轮就会把伪造指纹洗成可信。 */
+   public void restoreFingerprint(String dfid, String mid, String guid, String mac, String webgl,
+         boolean trusted) {
+      if (dfid != null && !dfid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && dfid.length() >= 8) this.dfid = dfid.trim();
+      if (mid != null && !mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && mid.length() >= 8) this.mid = mid.trim();
+      if (guid != null && !guid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) this.devGuid = guid.trim();
+      if (mac != null && !mac.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) this.devMac = mac.trim();
+      if (webgl != null && !webgl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) this.webglHash = webgl.trim();
+      if (trusted) {
+         this.fingerprintTrusted = true;
+      }
+   }
+
+   /** 标记指纹可信：仅当用户明确授权（手动粘贴、确认开启 VIP 并生成本机指纹）时调用。 */
+   public void markFingerprintTrusted() {
+      this.fingerprintTrusted = true;
+   }
+
+   /** 指纹可信度（T-01B）：手动粘贴、用户授权生成或平台 register_dev 下发才为 true。 */
+   public boolean fingerprintTrusted() {
+      return fingerprintTrusted;
+   }
+
    /** 确保设备指纹完整（模组自包含：字段缺失时随机补齐，不依赖任何外部软件）。 */
    public void ensureDeviceFingerprint() {
-      if (dfid == null || dfid.isBlank() || dfid.length() < 8) dfid = randomString(24);
-      if (devGuid == null || devGuid.isBlank()) devGuid = randomHex(32);
-      if (mid == null || mid.isBlank() || mid.length() < 8) mid = calculateMid(devGuid);
-      if (devMac == null || devMac.isBlank()) devMac = randomMac();
-      if (webglHash == null || webglHash.isBlank()) webglHash = randomHex(32);
+      if (dfid == null || dfid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || dfid.length() < 8) dfid = randomString(24);
+      if (devGuid == null || devGuid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) devGuid = randomHex(32);
+      if (mid == null || mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || mid.length() < 8) mid = calculateMid(devGuid);
+      if (devMac == null || devMac.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) devMac = randomMac();
+      if (webglHash == null || webglHash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) webglHash = randomHex(32);
    }
 
    public String mid() {
@@ -327,7 +391,7 @@ public final class KugouGateway implements VendorGateway {
          dataMap.addProperty("temperatureValue", "");
          String[] aes = SecretCipher.kgPayloadEncrypt(dataMap.toString());
          String p = SecretCipher.rsaEncryptHexUpper(
-               "{\"aes\":\"" + aes[0] + "\",\"uid\":" + (userid.isBlank() ? "0" : userid)
+               "{\"aes\":\"" + aes[0] + "\",\"uid\":" + (userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid)
                      + ",\"token\":\"" + token + "\"}", publicKey).toUpperCase();
          long ct = clienttimeMs / 1000;
          Map<String, String> params = new LinkedHashMap<>();
@@ -340,8 +404,8 @@ public final class KugouGateway implements VendorGateway {
          params.put("appid", appid);
          params.put("clientver", clientver);
          params.put("clienttime", String.valueOf(ct));
-         if (!token.isBlank()) params.put("token", token);
-         if (!userid.isBlank()) params.put("userid", userid);
+         if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) params.put("token", token);
+         if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) params.put("userid", userid);
          params.put("p", p);
          params.put("signature", androidSignature(params, aes[1]));
          HttpRequest.Builder b = SafeHttpClient.builder("https://userservice.kugou.com/risk/v2/r_register_dev?"
@@ -375,23 +439,23 @@ public final class KugouGateway implements VendorGateway {
                   // 服务端返回的完整设备三元组：dfid/mid/guid/mac/webgl 全部采用，
                   // 保证后续云歌单/VIP 接口的设备校验通过（缺失时保留本地值）
                   String nd = str(data, "dfid");
-                  if (nd != null && !nd.isBlank() && nd.length() >= 8) {
+                  if (nd != null && !nd.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && nd.length() >= 8) {
                      this.dfid = nd;
                   }
                   String nm = str(data, "mid");
-                  if (nm != null && !nm.isBlank() && nm.length() >= 8) {
+                  if (nm != null && !nm.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && nm.length() >= 8) {
                      this.mid = nm;
                   }
                   String ng = str(data, "guid");
-                  if (ng != null && !ng.isBlank()) {
+                  if (ng != null && !ng.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      this.devGuid = ng;
                   }
                   String nma = str(data, "mac");
-                  if (nma != null && !nma.isBlank()) {
+                  if (nma != null && !nma.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      this.devMac = nma;
                   }
                   String nw = str(data, "webgl");
-                  if (nw != null && !nw.isBlank()) {
+                  if (nw != null && !nw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      this.webglHash = nw;
                   }
                   // 平台 register_dev 服务端下发三元组，指纹视为可信（T-01B）
@@ -428,7 +492,7 @@ public final class KugouGateway implements VendorGateway {
 
    @Override
    public boolean authenticated() {
-      return !token.isBlank() && !userid.isBlank();
+      return !token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
    }
 
    @Override
@@ -488,10 +552,10 @@ public final class KugouGateway implements VendorGateway {
       params.put("clienttime", String.valueOf(clienttime));
       String tk = activeToken();
       String auid = activeUserid();
-      if (!tk.isBlank()) {
+      if (!tk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          params.put("token", tk);
       }
-      if (!auid.isBlank() && !auid.equals("0")) {
+      if (!auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !auid.equals("0")) {
          params.put("userid", auid);
       }
       if (extra != null) {
@@ -535,10 +599,10 @@ public final class KugouGateway implements VendorGateway {
       if (extra != null) {
          prm.putAll(extra);
       }
-      if (!activeToken().isBlank()) {
+      if (!activeToken().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          prm.put("token", activeToken());
       }
-      if (!activeUserid().isBlank() && !activeUserid().equals("0")) {
+      if (!activeUserid().codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !activeUserid().equals("0")) {
          prm.put("userid", activeUserid());
       }
       prm.put("signature", lite ? liteAndroidSignature(prm, body) : androidSignature(prm, body));
@@ -574,10 +638,10 @@ public final class KugouGateway implements VendorGateway {
             .append("; KUGOU_API_DEV=").append(devName);
       String tk = activeToken();
       String auid = activeUserid();
-      if (!tk.isBlank()) {
+      if (!tk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          c.append("; token=").append(tk);
       }
-      if (!auid.isBlank() && !auid.equals("0")) {
+      if (!auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !auid.equals("0")) {
          c.append("; userid=").append(auid);
       }
       return c.toString();
@@ -681,7 +745,7 @@ public final class KugouGateway implements VendorGateway {
                   }
                   JsonObject s = e.getAsJsonObject();
                   String hash = str(s, "hash");
-                  if (hash.isBlank()) {
+                  if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      continue;
                   }
                   long dur = s.has("duration") && s.get("duration").isJsonPrimitive()
@@ -796,7 +860,7 @@ public final class KugouGateway implements VendorGateway {
                   if (dataObj.has("list_info") && dataObj.get("list_info").isJsonObject()) {
                      JsonObject li = dataObj.getAsJsonObject("list_info");
                      if (li.has("name") && li.get("name").isJsonPrimitive()
-                           && !li.get("name").getAsString().isBlank()) {
+                           && !li.get("name").getAsString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                         nm = li.get("name").getAsString();
                      }
                   }
@@ -833,32 +897,32 @@ public final class KugouGateway implements VendorGateway {
          }
          JsonObject p = e.getAsJsonObject();
          String id = str(p, "listid");
-         if (id.isBlank()) {
+         if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             id = str(p, "list_create_listid");
          }
-         if (id.isBlank()) {
+         if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             id = str(p, "specialid");
          }
-         if (id.isBlank()) {
+         if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          // 编码附加 id：musiclib_id | global_collection_id，供歌曲端点多级兜底
          String musiclibId = str(p, "musiclib_id");
          String gid = str(p, "global_collection_id");
          String fullId = id;
-         if (!musiclibId.isBlank()) {
+         if (!musiclibId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             fullId = id + "|" + musiclibId;
-            if (!gid.isBlank()) {
+            if (!gid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                fullId += "|" + gid;
             }
-         } else if (!gid.isBlank()) {
+         } else if (!gid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             fullId = id + "||" + gid;
          }
          String name = str(p, "name");
-         if (name.isBlank()) {
+         if (name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             name = str(p, "specialname");
          }
-         if (name.isBlank()) {
+         if (name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             name = "";
          }
          // 追加 list_create_gid 与歌单名（收藏歌单兜底：搜索匹配创建者 gid → specialid → 网页取歌）
@@ -932,7 +996,7 @@ public final class KugouGateway implements VendorGateway {
                }
             }
             // 3) 网页版歌单 API：musiclib_id 作为 specialid（阅读学习/纯音乐等音乐库歌单）
-            if (!musiclibId.isBlank()) {
+            if (!musiclibId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                try {
                   String url = "https://mobilecdn.kugou.com/api/v3/special/song?specialid=" + musiclibId
                         + "&page=1&pagesize=300&filter=0&plat=0&version=8990";
@@ -971,7 +1035,7 @@ public final class KugouGateway implements VendorGateway {
             }
             // 5) 收藏歌单兜底：v4 无数据（收藏他人歌单酷狗不开放 listid 取歌）+ 有创建者 gid + 歌单名
             //    → 搜索匹配创建者 gid → specialid → 网页版 special/song 取歌（HTTP）
-            if (!createGid.isBlank() && !pName.isBlank()) {
+            if (!createGid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !pName.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                try {
                   String specialid = searchSpecialByGid(pName, createGid);
                   if (specialid != null) {
@@ -1004,7 +1068,7 @@ public final class KugouGateway implements VendorGateway {
                extra.put("extend_fields", "abtags,hot_cmt,popularization");
                extra.put("pagesize", String.valueOf(pagesize));
                // 收藏歌单取歌必须用"创建者 gid"（list_create_gid），收藏视角 gid 返回 count=0
-               String pubGid = !createGid.isBlank() ? createGid : (!gid.isBlank() ? gid : listid);
+               String pubGid = !createGid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? createGid : (!gid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? gid : listid);
                extra.put("global_collection_id", pubGid);
                JsonObject root = gatewayGet("/pubsongs/v2/get_other_list_file_nofilt", extra, null);
                JsonObject dataObj = root.has("data") && root.get("data").isJsonObject()
@@ -1018,7 +1082,7 @@ public final class KugouGateway implements VendorGateway {
                if (dataObj.has("list_info") && dataObj.get("list_info").isJsonObject()) {
                   JsonObject li = dataObj.getAsJsonObject("list_info");
                   if (li.has("name") && li.get("name").isJsonPrimitive()
-                        && !li.get("name").getAsString().isBlank()) {
+                        && !li.get("name").getAsString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      name = li.get("name").getAsString();
                   }
                }
@@ -1033,10 +1097,10 @@ public final class KugouGateway implements VendorGateway {
                   }
                   JsonObject s = e.getAsJsonObject();
                   String hash = str(s, "hash");
-                  if (hash.isBlank()) {
+                  if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      hash = str(s, "file_hash");
                   }
-                  if (hash.isBlank()) {
+                  if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      continue;
                   }
                   // 歌手：拼接 singerinfo 全部歌手（用"、"分隔）
@@ -1046,7 +1110,7 @@ public final class KugouGateway implements VendorGateway {
                      for (JsonElement si : siArr) {
                         if (si.isJsonObject()) {
                            String n = str(si.getAsJsonObject(), "name");
-                           if (!n.isBlank()) {
+                           if (!n.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                               if (singers.length() > 0) {
                                  singers.append("、");
                               }
@@ -1166,7 +1230,7 @@ public final class KugouGateway implements VendorGateway {
       if (dataObj.has("info") && dataObj.get("info").isJsonObject()) {
          JsonObject info = dataObj.getAsJsonObject("info");
          if (info.has("listname") && info.get("listname").isJsonPrimitive()
-               && !info.get("listname").getAsString().isBlank()) {
+               && !info.get("listname").getAsString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             name = info.get("listname").getAsString();
          }
       }
@@ -1193,10 +1257,10 @@ public final class KugouGateway implements VendorGateway {
          }
          JsonObject s = e.getAsJsonObject();
          String hash = str(s, "hash");
-         if (hash.isBlank()) {
+         if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             hash = str(s, "file_hash");
          }
-         if (hash.isBlank()) {
+         if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          StringBuilder singers = new StringBuilder();
@@ -1205,7 +1269,7 @@ public final class KugouGateway implements VendorGateway {
             for (JsonElement si : siArr) {
                if (si.isJsonObject()) {
                   String n = str(si.getAsJsonObject(), "name");
-                  if (!n.isBlank()) {
+                  if (!n.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      if (singers.length() > 0) {
                         singers.append("、");
                      }
@@ -1215,10 +1279,10 @@ public final class KugouGateway implements VendorGateway {
             }
          }
          String title = str(s, "name");
-         if (title.isBlank()) {
+         if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             title = str(s, "filename");
          }
-         if (title.isBlank()) {
+         if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             title = str(s, "songname");
          }
          // 酷狗 name 形如 "歌手 - 歌名.mp3"（含扩展名）；去掉扩展名后按 " - " 拆分
@@ -1269,9 +1333,9 @@ public final class KugouGateway implements VendorGateway {
                      }
                      JsonObject l = e.getAsJsonObject();
                      String gid = str(l, "gid");
-                     if (!gid.isBlank() && gid.equals(targetGid)) {
+                     if (!gid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && gid.equals(targetGid)) {
                         String sid = str(l, "specialid");
-                        if (!sid.isBlank() && !sid.equals("0")) {
+                        if (!sid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !sid.equals("0")) {
                            return sid;
                         }
                      }
@@ -1326,11 +1390,11 @@ public final class KugouGateway implements VendorGateway {
             }
             JsonObject s = e.getAsJsonObject();
             String hash = str(s, "hash");
-            if (hash.isBlank()) {
+            if (hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                continue;
             }
             String title = str(s, "filename");
-            if (title.isBlank()) {
+            if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                title = str(s, "name");
             }
             StringBuilder singers = new StringBuilder();
@@ -1368,11 +1432,11 @@ public final class KugouGateway implements VendorGateway {
             }
          }
          String u = str(data, "url");
-         if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+         if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
             cands.add(u);
          }
          u = str(data, "play_url");
-         if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+         if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
             cands.add(u);
          }
          for (String k : new String[] { "backupUrl", "backup_url" }) {
@@ -1404,7 +1468,7 @@ public final class KugouGateway implements VendorGateway {
 
    /** Auth 播放链 0：GET trackercdngz/v1/user_verify——拿全局 auth。 */
    private String userVerify() {
-      if (!authCache.isBlank()) {
+      if (!authCache.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return authCache;
       }
       try {
@@ -1416,8 +1480,8 @@ public final class KugouGateway implements VendorGateway {
          qp.put("appid", appid);
          qp.put("clientver", clientver);
          qp.put("clienttime", String.valueOf(ctSec));
-         if (!token.isBlank()) qp.put("token", token);
-         if (!userid.isBlank()) qp.put("userid", userid);
+         if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+         if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
          qp.put("module_id", "51");
          qp.put("signature", androidSignature(qp, ""));
          HttpRequest.Builder b = SafeHttpClient.builder(TRACKERCDN + "/v1/user_verify?" + SecretCipher.encodedQuery(qp));
@@ -1437,7 +1501,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : null;
          if (data != null) {
             String a = str(data, "auth");
-            if (!a.isBlank()) {
+            if (!a.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                authCache = a;
                TraceLog.info("KG userVerify OK");
                return a;
@@ -1462,8 +1526,8 @@ public final class KugouGateway implements VendorGateway {
          qp.put("appid", appid);
          qp.put("clientver", "11561");
          qp.put("clienttime", String.valueOf(ctSec));
-         if (!token.isBlank()) qp.put("token", token);
-         if (!userid.isBlank()) qp.put("userid", userid);
+         if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+         if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
          qp.put("authorization", authCache);
          qp.put("module_id", "51");
          qp.put("album_audio_id", "0");
@@ -1484,7 +1548,7 @@ public final class KugouGateway implements VendorGateway {
          }
          JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : null;
-         if (data == null || str(data, "auth").isBlank()) {
+         if (data == null || str(data, "auth").codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return null;
          }
          TraceLog.info("KG songAuth OK hash={}", hash.toLowerCase());
@@ -1509,8 +1573,8 @@ public final class KugouGateway implements VendorGateway {
          qp.put("appid", appid);
          qp.put("clientver", "11561");
          qp.put("clienttime", String.valueOf(ctSec));
-         if (!token.isBlank()) qp.put("token", token);
-         if (!userid.isBlank()) qp.put("userid", userid);
+         if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+         if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
          qp.put("album_id", "0");
          qp.put("area_code", "1");
          qp.put("module", "");
@@ -1534,7 +1598,7 @@ public final class KugouGateway implements VendorGateway {
          qp.put("pidversion", "3001");
          qp.put("cdnBackup", "1");
          qp.put("key", SecretCipher.md5Hex(hash.toLowerCase() + "57ae12eb6890223e355ccfcb74edf70d" + appid + mid
-               + (userid.isBlank() ? "0" : userid)));
+               + (userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid)));
          qp.put("signature", androidSignature(qp, ""));
          HttpRequest.Builder b = SafeHttpClient.builder(GATEWAY + "/tracker/v5/url?" + SecretCipher.encodedQuery(qp));
          b.header("User-Agent", "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi");
@@ -1549,7 +1613,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject root = JsonParser.parseString(respBody).getAsJsonObject();
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : root;
          String u = extractPlayUrl(data);
-         if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+         if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
             TraceLog.info("KG playurl auth OK hash={}", hash.toLowerCase());
             return u;
          }
@@ -1574,8 +1638,8 @@ public final class KugouGateway implements VendorGateway {
          qp.put("clienttime", String.valueOf(ctSec));
          String tk = activeToken();
          String auid = activeUserid();
-         if (!tk.isBlank()) qp.put("token", tk);
-         if (!auid.isBlank()) qp.put("userid", auid);
+         if (!tk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", tk);
+         if (!auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", auid);
          qp.put("album_id", "0");
          qp.put("area_code", "1");
          qp.put("hash", hash.toLowerCase());
@@ -1593,7 +1657,7 @@ public final class KugouGateway implements VendorGateway {
          qp.put("cdnBackup", "1");
          qp.put("module", "");
          qp.put("key", SecretCipher.md5Hex(hash.toLowerCase() + "185672dd44712f60bb1736df5a377e82" + LITE_APPID + mid
-               + (auid.isBlank() ? "0" : auid)));
+               + (auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : auid)));
          qp.put("signature", liteAndroidSignature(qp, ""));
          HttpRequest.Builder b = SafeHttpClient.builder(GATEWAY + "/v5/url?" + SecretCipher.encodedQuery(qp));
          b.header("User-Agent", "Android16-1070-11440-130-0-LOGIN-wifi");
@@ -1612,7 +1676,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject root = JsonParser.parseString(respBody).getAsJsonObject();
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : root;
          String u = extractPlayUrl(data);
-         if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+         if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
             TraceLog.info("KG playurl lite OK hash={}", hash.toLowerCase());
             return u;
          }
@@ -1637,8 +1701,8 @@ public final class KugouGateway implements VendorGateway {
          qp.put("clienttime", String.valueOf(ctSec));
          String tk = activeToken();
          String auid = activeUserid();
-         if (!tk.isBlank()) qp.put("token", tk);
-         if (!auid.isBlank()) qp.put("userid", auid);
+         if (!tk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", tk);
+         if (!auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", auid);
          qp.put("album_id", "0");
          qp.put("area_code", "1");
          qp.put("hash", hash.toLowerCase());
@@ -1656,7 +1720,7 @@ public final class KugouGateway implements VendorGateway {
          qp.put("cdnBackup", "1");
          qp.put("module", "");
          qp.put("key", SecretCipher.md5Hex(hash.toLowerCase() + "57ae12eb6890223e355ccfcb74edf70d" + appid + mid
-               + (auid.isBlank() ? "0" : auid)));
+               + (auid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : auid)));
          qp.put("signature", androidSignature(qp, ""));
          HttpRequest.Builder b = SafeHttpClient.builder(GATEWAY + "/v5/url?" + SecretCipher.encodedQuery(qp));
          b.header("User-Agent", "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi");
@@ -1675,7 +1739,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject root = JsonParser.parseString(respBody).getAsJsonObject();
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : root;
          String u = extractPlayUrl(data);
-         if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+         if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
             TraceLog.info("KG playurl v5 OK hash={}", hash.toLowerCase());
             return u;
          }
@@ -1689,7 +1753,7 @@ public final class KugouGateway implements VendorGateway {
 
    @Override
    public String resolveStreamUrl(String trackId, String fallback) {
-      if (trackId == null || trackId.isBlank()) {
+      if (trackId == null || trackId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       // 免费模式（游客）下地址时效短且不携带登录态，不读不写缓存。
@@ -1703,14 +1767,14 @@ public final class KugouGateway implements VendorGateway {
          }
       }
       String resolved = resolveStreamUrlUncached(trackId, fallback);
-      if (!freeOnly() && resolved != null && !resolved.isBlank() && !resolved.equals(fallback)) {
+      if (!freeOnly() && resolved != null && !resolved.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !resolved.equals(fallback)) {
          streamCache.put(trackId, new CachedStream(resolved, System.currentTimeMillis()));
       }
       return resolved;
    }
 
    private String resolveStreamUrlUncached(String trackId, String fallback) {
-      if (trackId == null || trackId.isBlank()) {
+      if (trackId == null || trackId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       // 6 套组合兜底：任一方案成功即返回该播放地址
@@ -1774,7 +1838,7 @@ public final class KugouGateway implements VendorGateway {
          resource.addProperty("page_id", 1);
          resource.addProperty("type", "audio");
          String trackerKey = SecretCipher.md5Hex(h + "185672dd44712f60bb1736df5a377e82" + appid + mid
-               + (userid.isBlank() ? "0" : userid));
+               + (userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid));
          JsonObject tracker = new JsonObject();
          tracker.addProperty("all_m", 1);
          tracker.addProperty("auth", "");
@@ -1799,7 +1863,7 @@ public final class KugouGateway implements VendorGateway {
          data.add("resource", resource);
          data.addProperty("token", token);
          data.add("tracker_param", tracker);
-         data.addProperty("userid", userid.isBlank() ? "0" : userid);
+         data.addProperty("userid", userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid);
          data.addProperty("vip", 0);
          if (variant) {
             data.addProperty("plat", 1);
@@ -1814,10 +1878,10 @@ public final class KugouGateway implements VendorGateway {
          params.put("appid", appid);
          params.put("clientver", clientver);
          params.put("clienttime", String.valueOf(clienttime));
-         if (!token.isBlank()) {
+         if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             params.put("token", token);
          }
-         if (!userid.isBlank() && !userid.equals("0")) {
+         if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !userid.equals("0")) {
             params.put("userid", userid);
          }
          params.put("signature", androidSignature(params, data.toString()));
@@ -1834,10 +1898,10 @@ public final class KugouGateway implements VendorGateway {
                + "; KUGOU_API_GUID=" + devGuid + "; KUGOU_API_MAC=" + devMac + "; KUGOU_API_DEV=" + devName;
          String wk = activeToken();
          String wuid = activeUserid();
-         if (!wk.isBlank()) {
+         if (!wk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             cookie += "; token=" + wk;
          }
-         if (!wuid.isBlank() && !wuid.equals("0")) {
+         if (!wuid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !wuid.equals("0")) {
             cookie += "; userid=" + wuid;
          }
          b.header("Cookie", cookie);
@@ -1857,7 +1921,7 @@ public final class KugouGateway implements VendorGateway {
          if (dataArr != null && dataArr.size() > 0 && dataArr.get(0).isJsonObject()) {
             JsonObject urlData = dataArr.get(0).getAsJsonObject();
             String playUrl = str(urlData, "play_url");
-            if (!playUrl.isBlank() && !"null".equalsIgnoreCase(playUrl)) {
+            if (!playUrl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(playUrl)) {
                return playUrl;
             }
             JsonArray trackerUrls = urlData.has("en_tracker_url") && urlData.get("en_tracker_url").isJsonArray()
@@ -1868,7 +1932,7 @@ public final class KugouGateway implements VendorGateway {
             }
             if (trackerUrls != null && trackerUrls.size() > 0 && trackerUrls.get(0).isJsonPrimitive()) {
                String u = trackerUrls.get(0).getAsString();
-               if (!u.isBlank() && !"null".equalsIgnoreCase(u)) {
+               if (!u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(u)) {
                   return u;
                }
             }
@@ -1918,10 +1982,10 @@ public final class KugouGateway implements VendorGateway {
                + "; KUGOU_API_GUID=" + devGuid + "; KUGOU_API_MAC=" + devMac + "; KUGOU_API_DEV=" + devName;
          String wk = activeToken();
          String wuid = activeUserid();
-         if (!wk.isBlank()) {
+         if (!wk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             cookie += "; token=" + wk;
          }
-         if (!wuid.isBlank() && !wuid.equals("0")) {
+         if (!wuid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !wuid.equals("0")) {
             cookie += "; userid=" + wuid;
          }
          b.header("Cookie", cookie);
@@ -1932,7 +1996,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
          if (root.has("data") && root.get("data").isJsonObject()) {
             String playUrl = str(root.getAsJsonObject("data"), "play_url");
-            if (!playUrl.isBlank() && !"null".equalsIgnoreCase(playUrl)) {
+            if (!playUrl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(playUrl)) {
                return playUrl;
             }
          }
@@ -1952,10 +2016,10 @@ public final class KugouGateway implements VendorGateway {
                + "; KUGOU_API_GUID=" + devGuid + "; KUGOU_API_MAC=" + devMac + "; KUGOU_API_DEV=" + devName;
          String wk = activeToken();
          String wuid = activeUserid();
-         if (!wk.isBlank()) {
+         if (!wk.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             cookie += "; token=" + wk;
          }
-         if (!wuid.isBlank() && !wuid.equals("0")) {
+         if (!wuid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !wuid.equals("0")) {
             cookie += "; userid=" + wuid;
          }
          b.header("Cookie", cookie);
@@ -1964,7 +2028,7 @@ public final class KugouGateway implements VendorGateway {
             return null;
          }
          String body = resp.body();
-         if (body == null || body.isBlank() || body.contains("\"error\"") || body.contains("\"Error\"")) {
+         if (body == null || body.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || body.contains("\"error\"") || body.contains("\"Error\"")) {
             return null;
          }
          if (body.trim().startsWith("http")) {
@@ -1979,7 +2043,7 @@ public final class KugouGateway implements VendorGateway {
    @Override
    public CompletableFuture<String> fetchLyrics(String trackId) {
       return CompletableFuture.supplyAsync(() -> {
-         if (trackId == null || trackId.isBlank()) {
+         if (trackId == null || trackId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return "";
          }
          try {
@@ -1993,9 +2057,9 @@ public final class KugouGateway implements VendorGateway {
                if (sl != null) {
                   String lid = str(sl, "id");
                   String ak = str(sl, "accesskey");
-                  if (!lid.isBlank() && !ak.isBlank()) {
+                  if (!lid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !ak.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      String krcText = fetchKrcLyric(lid, ak);
-                     if (!krcText.isBlank()) {
+                     if (!krcText.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                         try {
                            String safeKrc = krcText.length() > 900 ? krcText.substring(0, 900) : krcText;
                         } catch (Exception ignoredDiag) {
@@ -2006,17 +2070,17 @@ public final class KugouGateway implements VendorGateway {
                }
             }
             String lrc = fetchKrc(trackId, 100);
-            if (lrc == null || lrc.isBlank()) {
+            if (lrc == null || lrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                return "";
             }
             // 翻译歌词：酷狗 cmd=200 已废弃（Bad cmd），改用网易云 tlyric 兜底，按时间行对齐追加
             if (FeatureSwitch.lyricTranslation) {
                String trc = "";
                String[] info = RuntimeRegistry.currentSongInfo();
-               if (info != null && !info[0].isBlank()) {
+               if (info != null && !info[0].codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   trc = neteaseTranslation(info[0], info[1]);
                }
-               if (trc != null && !trc.isBlank()) {
+               if (trc != null && !trc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                // 网易云 tlyric 时间戳与酷狗 LRC 常存在几十毫秒偏差：转毫秒做 ±150ms 容差匹配；
                // 同时跳过"翻译行自身"，避免同一时间戳的翻译行被当作独立歌词行输出。
                java.util.Map<Long, String> trans = new java.util.TreeMap<>();
@@ -2040,7 +2104,7 @@ public final class KugouGateway implements VendorGateway {
                      long ms = lrcMs(m.group(1));
                      String transText = ms >= 0 ? nearestTranslation(trans, ms) : null;
                      String origin = m.group(2).trim();
-                     if (transText != null && !transText.isBlank()) {
+                     if (transText != null && !transText.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                         // 跳过翻译行自身：行文本与翻译文本相同（该行就是翻译行，原文行已输出）
                         if (origin.equals(transText)) {
                            continue;
@@ -2176,7 +2240,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
          JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : root;
          String content = str(data, "content");
-         if (content.isBlank()) {
+         if (content.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             try {
             } catch (Exception ignoredDiag) {
             }
@@ -2246,18 +2310,18 @@ public final class KugouGateway implements VendorGateway {
          StringBuilder sb = new StringBuilder();
          for (int i = 0; i < timeTexts.size(); i++) {
             String original = timeTexts.get(i);
-            if (original.isBlank()) continue;
+            if (original.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) continue;
             String r = i < roma.size() ? roma.get(i) : "";
             String t = i < trans.size() ? trans.get(i) : "";
             // 三段式：音译\u0001原文\u0001翻译（空段保留，HUD 分行渲染）
             StringBuilder out = new StringBuilder();
-            if (showRoma && !r.isBlank() && !r.equals(original)) out.append(r);
+            if (showRoma && !r.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !r.equals(original)) out.append(r);
             out.append('\u0001').append(original);
-            if (showTrans && !t.isBlank() && !t.equals(original)) out.append('\u0001').append(t);
+            if (showTrans && !t.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !t.equals(original)) out.append('\u0001').append(t);
             sb.append('[').append(timeTags.get(i)).append(']').append(out).append('\n');
          }
          String merged = sb.toString();
-         if (merged.isBlank()) return krcText;
+         if (merged.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) return krcText;
          return merged;
       } catch (Exception e) {
          TraceLog.warn("KG mergeKrc fail", e);
@@ -2352,7 +2416,7 @@ public final class KugouGateway implements VendorGateway {
             lrc = lrc.substring(1);
          }
          // 去掉 [id:...]/[hash:...]/[total:...] 等元信息头，只保留时间行
-         if (lrc != null && !lrc.isBlank()) {
+         if (lrc != null && !lrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             StringBuilder sb = new StringBuilder();
             for (String line : lrc.split("\\R")) {
                String t = line.trim();
@@ -2394,7 +2458,7 @@ public final class KugouGateway implements VendorGateway {
                try {
                   JsonObject v = vipInfo();
                   String v2 = vipDescV2(v);
-                  if (!v2.isBlank()) {
+                  if (!v2.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      vip = v2;
                   } else if (v.has("error_code") && v.get("error_code").isJsonPrimitive()
                         && v.get("error_code").getAsLong() != 0L) {
@@ -2417,7 +2481,7 @@ public final class KugouGateway implements VendorGateway {
                String nick = str(user, "nickname");
                // note 只存中性会员标识 "0" / "1" / ""（未知）；指纹不可信时强制未知，不伪造 "1"。
                String extra = vipProbe && fingerprintTrusted ? normalizeVip(vip) : "";
-               if (!nick.isBlank()) {
+               if (!nick.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   nicknameName = nick;
                   return AccountProfile.ok(nick, extra);
                }
@@ -2435,7 +2499,7 @@ public final class KugouGateway implements VendorGateway {
 
    /** 归一化会员标识（T-01B）：空 → ""（未知）；"0"/"1" 原样；其余非空一律 → ""（未知），不再兜底伪造 "1"。 */
    private static String normalizeVip(String vip) {
-      if (vip == null || vip.isBlank()) {
+      if (vip == null || vip.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       if (vip.equals("0") || vip.equals("1")) {
@@ -2463,7 +2527,7 @@ public final class KugouGateway implements VendorGateway {
          }
          if (user.has("vip_name") && user.get("vip_name").isJsonPrimitive()) {
             String n = user.get("vip_name").getAsString();
-            if (!n.isBlank() && !"无".equals(n)) {
+            if (!n.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"无".equals(n)) {
                return "1";
             }
          }
@@ -2506,7 +2570,7 @@ public final class KugouGateway implements VendorGateway {
                JsonElement el = bv.get(k);
                if (el.isJsonObject()) {
                   String nested = vipDescV2(el.getAsJsonObject());
-                  if (!nested.isBlank()) {
+                  if (!nested.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      return nested;
                   }
                }
@@ -2597,10 +2661,10 @@ public final class KugouGateway implements VendorGateway {
     * <p>userid 由酷狗下发或玩家手工粘贴 Cookie 得到，可能为空串（未登录）也可能含非数字字符
     * （Cookie 被改坏、粘贴了带引号的值）。此处统一回落 0：这两处原先直接
     * {@code Long.parseLong(userid)}，空串会抛 NumberFormatException 把整次账号/VIP 查询打断，
-    * 而其余所有 userid 使用点都写作 {@code userid.isBlank() ? "0" : userid}，语义本身也应当容忍。</p>
+    * 而其余所有 userid 使用点都写作 {@code userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid}，语义本身也应当容忍。</p>
     */
    private static long uidOf(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return 0L;
       }
       try {
@@ -2634,8 +2698,8 @@ public final class KugouGateway implements VendorGateway {
       qp.put("appid", useAppid);
       qp.put("clientver", useClientver);
       qp.put("clienttime", String.valueOf(ctSec));
-      if (!token.isBlank()) qp.put("token", token);
-      if (!userid.isBlank()) qp.put("userid", userid);
+      if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+      if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
       qp.put("plat", "1");
       qp.put("signature", lite ? liteAndroidSignature(qp, body) : stdAndroidSignature(qp, body));
       HttpRequest.Builder b = SafeHttpClient.builder(GATEWAY + "/v3/get_my_info?" + SecretCipher.encodedQuery(qp));
@@ -2663,7 +2727,7 @@ public final class KugouGateway implements VendorGateway {
          if (root.has("data") && root.get("data").isJsonObject()) {
             JsonObject d = root.getAsJsonObject("data");
             String nd = str(d, "dfid");
-            if (nd != null && !nd.isBlank() && nd.length() >= 8) {
+            if (nd != null && !nd.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && nd.length() >= 8) {
                this.dfid = nd;
             }
          }
@@ -2716,15 +2780,15 @@ public final class KugouGateway implements VendorGateway {
       qp.put("appid", useAppid);
       qp.put("clientver", useClientver);
       qp.put("clienttime", String.valueOf(ctSec));
-      if (!token.isBlank()) qp.put("token", token);
-      if (!userid.isBlank()) qp.put("userid", userid);
+      if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+      if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
       qp.put("busi_type", "concept");
       if (variant == 0) { // 完整设备指纹
          qp.put("guid", devGuid);
          qp.put("mac", devMac);
-         if (!webglHash.isBlank()) qp.put("webgl", webglHash);
+         if (!webglHash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("webgl", webglHash);
       }
-      if (variant == 1 && !webglHash.isBlank()) {
+      if (variant == 1 && !webglHash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          qp.put("webgl", webglHash);
       }
       qp.put("signature", variant == 3 ? liteAndroidSignature(qp, "") : stdAndroidSignature(qp, ""));
@@ -2740,7 +2804,7 @@ public final class KugouGateway implements VendorGateway {
       b.header("kg-rf", "B9EDA08A64250DEFFBCADDEE00F8F25F");
       // 完整设备 Cookie（酷狗服务端据此识别客户端完整性）
       String cookie = "kg_mid=" + mid + "; dfid=" + dfid + "; KUGOU_API_MID=" + mid;
-      if (!webglHash.isBlank()) {
+      if (!webglHash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          cookie += "; KUGOU_API_WEBGL=" + webglHash;
       }
       cookie += "; GUID=" + devGuid + "; MAC=" + devMac + "; KUGOU_DEV=" + devName;
@@ -2787,8 +2851,8 @@ public final class KugouGateway implements VendorGateway {
       qp.put("appid", useAppid);
       qp.put("clientver", useClientver);
       qp.put("clienttime", String.valueOf(ct));
-      if (!token.isBlank()) qp.put("token", token);
-      if (!userid.isBlank()) qp.put("userid", userid);
+      if (!token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("token", token);
+      if (!userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) qp.put("userid", userid);
       qp.put("signature", lite ? liteAndroidSignature(qp, body) : stdAndroidSignature(qp, body));
       HttpRequest.Builder b = SafeHttpClient.builder("http://relation.user.kugou.com/v1/get_my_userinfo?"
             + SecretCipher.encodedQuery(qp));
@@ -2804,8 +2868,8 @@ public final class KugouGateway implements VendorGateway {
          b.header("Content-Type", "application/json");
          b.header("Cookie", "kg_mid=" + mid + "; dfid=" + dfid + "; KUGOU_API_MID=" + mid
                + "; KUGOU_API_GUID=" + devGuid + "; KUGOU_API_MAC=" + devMac + "; KUGOU_API_DEV=" + devName
-               + (token.isBlank() ? "" : "; token=" + token)
-               + (userid.isBlank() ? "" : "; userid=" + userid));
+               + (token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : "; token=" + token)
+               + (userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : "; userid=" + userid));
          b.POST(HttpRequest.BodyPublishers.ofString(body));
       } catch (Throwable he) {
          try {
@@ -2857,7 +2921,7 @@ public final class KugouGateway implements VendorGateway {
          JsonObject user = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : null;
          if (user != null && user.has("dfid") && !user.get("dfid").isJsonNull()) {
             String nd = user.get("dfid").getAsString();
-            if (nd != null && !nd.isBlank() && nd.length() >= 8 && !nd.equals(dfid)) {
+            if (nd != null && !nd.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && nd.length() >= 8 && !nd.equals(dfid)) {
                TraceLog.info("KG userinfo dfid 更新为服务端绑定值（云歌单接口需匹配）");
                this.dfid = nd;
             }
@@ -2909,7 +2973,7 @@ public final class KugouGateway implements VendorGateway {
                   }
                }
             }
-            if (t.isBlank() || uid.isBlank()) {
+            if (t.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || uid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                throw new VendorException(VendorError.TOKEN_MISSING);
             }
             setSession(t, uid, nick);
@@ -2948,7 +3012,7 @@ public final class KugouGateway implements VendorGateway {
       try {
          return CompletableFuture.completedFuture(loginByPasswordSync(account, password));
       } catch (Exception e) {
-         return CompletableFuture.failedFuture(e);
+         return com.eecccm.yunyy.core.util.Futures.failed(e);
       }
    }
 
@@ -2997,7 +3061,7 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG 密码登录响应解析失败，原始响应已记录：{}", SafeHttpClient.describeBody(resp.body()));
          return AccountProfile.fail(VendorError.CREDENTIAL_INVALID, vendor.label);
       }
-      if (!ssa.isBlank()) {
+      if (!ssa.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return AccountProfile.fail(VendorError.QR_CAPTCHA_REQUIRED);
       }
       int status = root.has("status") ? root.get("status").getAsInt() : 0;
@@ -3011,10 +3075,10 @@ public final class KugouGateway implements VendorGateway {
          this.token = t;
          this.userid = uid;
          this.nicknameName = nick;
-         if (t.isBlank()) {
+         if (t.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return AccountProfile.fail(VendorError.TOKEN_MISSING);
          }
-         return AccountProfile.ok(nick.isBlank() ? "" : nick, "");
+         return AccountProfile.ok(nick.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : nick, "");
       }
       if (root.has("msg")) {
          TraceLog.warn("KG 密码登录返回平台错误 status={} msg：{}", status, SafeHttpClient.describeBody(root.get("msg").getAsString()));
@@ -3067,11 +3131,11 @@ public final class KugouGateway implements VendorGateway {
       JsonObject data = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : root;
       String qrCode = str(data, "qrcode");
       String url = str(data, "url");
-      if (qrCode.isBlank() && url != null && !url.isBlank()) {
+      if (qrCode.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && url != null && !url.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          // 部分版本直接给 url 作为扫码 key
          qrCode = url;
       }
-      if (qrCode.isBlank()) {
+      if (qrCode.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          throw new VendorException(VendorError.QR_KEY_MISSING, vendor.label);
       }
       return new QrInit("https://h5.kugou.com/apps/loginQRCode/html/index.html?appid=" + appid + "&qrcode="
@@ -3123,12 +3187,12 @@ public final class KugouGateway implements VendorGateway {
          String token = str(data, "token");
          String userid = str(data, "userid");
          String nick = str(data, "nickname");
-         if (token.isBlank() || userid.isBlank()) {
+         if (token.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return QrPoll.failed(VendorError.TOKEN_MISSING);
          }
          // 带上昵称，importLogin 会解析并保存，checkAccount 回退时显示真实昵称
          return QrPoll.success(
-               "token=" + token + ";userid=" + userid + (nick.isBlank() ? "" : ";nickname=" + nick));
+               "token=" + token + ";userid=" + userid + (nick.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : ";nickname=" + nick));
       } else if (status == 2) {
          return QrPoll.scanned();
       } else if (status == 1) {
@@ -3190,10 +3254,10 @@ public final class KugouGateway implements VendorGateway {
       if (s.has("trans_param") && s.get("trans_param").isJsonObject()) {
          raw = str(s.getAsJsonObject("trans_param"), "union_cover");
       }
-      if (raw.isBlank()) {
+      if (raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          for (String key : new String[]{"img", "album_img", "album_picture", "cover", "picture", "album_cover", "imgurl"}) {
             raw = str(s, key);
-            if (!raw.isBlank()) {
+            if (!raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                break;
             }
          }
@@ -3203,7 +3267,7 @@ public final class KugouGateway implements VendorGateway {
 
    /** 封面 URL 归一化：{@code {size}} 替换为缩略尺寸、http 升级 https、封面域名白名单校验；非法返回空串。 */
    private static String normalizeCoverUrl(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       raw = raw.trim().replace("{size}", "120");
@@ -3240,8 +3304,8 @@ public final class KugouGateway implements VendorGateway {
       List<SongEntry> result = new ArrayList<>(tracks.size());
       Map<String, String> pending = new LinkedHashMap<>();
       for (SongEntry t : tracks) {
-         if ((t.coverUri() == null || t.coverUri().isBlank())
-               && t.songId() != null && !t.songId().isBlank()) {
+         if ((t.coverUri() == null || t.coverUri().codePoints().allMatch(__cp -> Character.isWhitespace(__cp)))
+               && t.songId() != null && !t.songId().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             pending.put(t.songId(), "");
          }
       }
@@ -3259,7 +3323,7 @@ public final class KugouGateway implements VendorGateway {
       }
       for (SongEntry t : tracks) {
          String cover = pending.get(t.songId());
-         if (cover != null && !cover.isBlank()) {
+         if (cover != null && !cover.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             result.add(new SongEntry(t.vendor(), t.songId(), t.name(), t.performer(),
                   t.lengthMs(), cover, t.addedAtMs()));
          } else {
@@ -3308,7 +3372,7 @@ public final class KugouGateway implements VendorGateway {
       b.header("Content-Type", "application/json");
       HttpResponse<String> resp = SafeHttpClient.send(b.GET().build());
       if (resp.statusCode() != 200) {
-         return Map.of();
+         return java.util.Collections.emptyMap();
       }
       JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
       JsonArray items = extractCoverArray(root);
@@ -3324,7 +3388,7 @@ public final class KugouGateway implements VendorGateway {
          String hash = firstText(o, "hash", "album_audio_id", "album_id");
          String cover = firstCoverUrl(o);
          String normalized = normalizeCoverUrl(cover);
-         if (!hash.isBlank() && !normalized.isBlank()) {
+         if (!hash.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !normalized.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             result.put(hash, normalized);
          }
       }
@@ -3363,7 +3427,7 @@ public final class KugouGateway implements VendorGateway {
    private static String firstText(JsonObject o, String... keys) {
       for (String key : keys) {
          String value = str(o, key);
-         if (!value.isBlank()) {
+         if (!value.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return value;
          }
       }
@@ -3375,7 +3439,7 @@ public final class KugouGateway implements VendorGateway {
       for (String key : new String[]{"album_cover", "album_picture", "album_img", "album_cover_url",
             "img", "cover", "picture", "imgurl", "author_image"}) {
          String value = str(o, key);
-         if (!value.isBlank()) {
+         if (!value.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return value;
          }
       }

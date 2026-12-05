@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.server;
@@ -114,6 +115,10 @@ public final class ServerCore {
    /** 玩家断开（由各加载器断开事件接入）。 */
    public static void onPlayerLeave(MinecraftServer server, ServerPlayer player) {
       SyncChannels.onLeave(server, player);
+      // M1：清理本玩家的限流时间戳，避免 UUID 在长期运行的服务器上无限累积。
+      UUID id = player.getUUID();
+      SELECT_GATE.remove(id);
+      IMPORT_GATE.remove(id);
    }
 
    /** 构建 /music 命令树（由各加载器命令注册事件接入）。 */
@@ -197,7 +202,7 @@ public final class ServerCore {
 
       SongEntryBrief song;
       try {
-         if (submittedJson == null || submittedJson.isBlank() || submittedJson.length() > 4096) {
+         if (submittedJson == null || submittedJson.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || submittedJson.length() > 4096) {
             throw new IllegalArgumentException("invalid length");
          }
          song = decodeSongEntry(JsonParser.parseString(submittedJson).getAsJsonObject());
@@ -402,12 +407,21 @@ public final class ServerCore {
       }
       MODE = mode;
       syncQueueAll(server);
-      String nameKey = switch (mode) {
-         case 1 -> "yunyy.mode.list";
-         case 2 -> "yunyy.mode.single";
-         case 3 -> "yunyy.mode.shuffle";
-         default -> "yunyy.mode.seq";
-      };
+      String nameKey;
+      switch (mode) {
+         case 1:
+            nameKey = "yunyy.mode.list";
+            break;
+         case 2:
+            nameKey = "yunyy.mode.single";
+            break;
+         case 3:
+            nameKey = "yunyy.mode.shuffle";
+            break;
+         default:
+            nameKey = "yunyy.mode.seq";
+            break;
+      }
       for (ServerPlayer player : SyncChannels.sharedListeners(server)) {
          player.sendSystemMessage(Component.translatable("yunyy.msg.mode_set", requester.getName().getString(), Component.translatable(nameKey)));
       }
@@ -524,11 +538,14 @@ public final class ServerCore {
 
    /** 按服务商生成公开兜底音源。 */
    private static String fallbackStreamUrl(String provider, String songId) {
-      return switch (provider == null ? "netease" : provider) {
-         case "kugou" -> "https://www.kugou.com/yy/html/index.html#hash=" + songId + "&album_id=0";
-         case "qq" -> "https://y.qq.com/n/ryqq/songDetail/" + songId;
-         default -> "https://music.163.com/song/media/outer/url?id=" + songId + ".mp3";
-      };
+      switch (provider == null ? "netease" : provider) {
+         case "kugou":
+            return "https://www.kugou.com/yy/html/index.html#hash=" + songId + "&album_id=0";
+         case "qq":
+            return "https://y.qq.com/n/ryqq/songDetail/" + songId;
+         default:
+            return "https://music.163.com/song/media/outer/url?id=" + songId + ".mp3";
+      }
    }
 
    private static QueueItem pollNext() {
@@ -682,13 +699,13 @@ public final class ServerCore {
    }
 
    private static List<SongEntryBrief> decodeSongEntrys(String json) {
-      if (json == null || json.isBlank() || json.length() > 786432) {
-         return List.of();
+      if (json == null || json.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || json.length() > 786432) {
+         return java.util.Collections.emptyList();
       }
       JsonObject root = JsonParser.parseString(json).getAsJsonObject();
       JsonArray array = root.getAsJsonArray("tracks");
       if (array == null) {
-         return List.of();
+         return java.util.Collections.emptyList();
       }
       Map<String, SongEntryBrief> unique = new LinkedHashMap<>();
       for (JsonElement value : array) {
@@ -702,7 +719,7 @@ public final class ServerCore {
             }
          }
       }
-      return List.copyOf(unique.values());
+      return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(unique.values()));
    }
 
    private static SongEntryBrief decodeSongEntry(JsonObject item) {
@@ -720,7 +737,7 @@ public final class ServerCore {
       }
       String title = cleanText(item.get("title").getAsString(), 128, "");
       String artist = cleanText(textField(item, "artist") ? item.get("artist").getAsString() : "", 128, "");
-      if (title.isBlank()) {
+      if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return null;
       }
       long duration = numberField(item, "duration") ? item.get("duration").getAsLong() : 0L;
@@ -733,15 +750,17 @@ public final class ServerCore {
 
    /** 按服务商校验歌曲 ID。 */
    private static boolean isPlausibleId(String provider, String id) {
-      if (id == null || id.isBlank()) {
+      if (id == null || id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return false;
       }
-      return switch (provider == null ? "netease" : provider) {
-         // 网易云：纯数字；酷狗：32 位 hex hash（大小写均可）；QQ 音乐：字母数字 songmid
-         case "kugou" -> id.toLowerCase().matches("[a-f0-9]{32}");
-         case "qq" -> id.matches("[A-Za-z0-9]{6,40}");
-         default -> id.matches("[1-9][0-9]{0,18}");
-      };
+      switch (provider == null ? "netease" : provider) {
+         case "kugou":
+            return id.toLowerCase().matches("[a-f0-9]{32}");
+         case "qq":
+            return id.matches("[A-Za-z0-9]{6,40}");
+         default:
+            return id.matches("[1-9][0-9]{0,18}");
+      }
    }
 
    private static String cleanText(String value, int maxLength, String fallback) {
@@ -749,7 +768,7 @@ public final class ServerCore {
          return fallback;
       }
       String sanitized = value.replaceAll("[\\p{Cntrl}§]", " ").replaceAll("\\s+", " ").trim();
-      if (sanitized.isBlank()) {
+      if (sanitized.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       return sanitized.length() <= maxLength ? sanitized : sanitized.substring(0, maxLength);
@@ -773,7 +792,9 @@ public final class ServerCore {
                   || host.equalsIgnoreCase("imge.kugou.com")
                   || host.toLowerCase().endsWith(".kugou.com")
                   || host.toLowerCase().endsWith(".kqcdn.com")
-                  || host.toLowerCase().endsWith(".qq.com")
+                  // M3：不收整个 .qq.com，只收 QQ 音乐实际使用的媒体子域
+                  || host.toLowerCase().endsWith(".music.tc.qq.com")
+                  || host.toLowerCase().endsWith(".y.qq.com")
                   || host.toLowerCase().endsWith(".gtimg.cn")
             );
          if (!trusted || !("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
@@ -793,11 +814,23 @@ public final class ServerCore {
    }
 
    public static boolean expired(PlayPacket song) {
-      return song.durationMillis() > 0L && System.currentTimeMillis() >= song.startAtMillis() + song.durationMillis();
+      if (song == null) {
+         return false;
+      }
+      long start = song.startAtMillis();
+      long duration = song.durationMillis();
+      if (duration > 0L) {
+         return System.currentTimeMillis() >= start + duration;
+      }
+      // L6：时长未知（0）时给 10 分钟兜底超时，避免 advanceQueue 永远不切歌。
+      return System.currentTimeMillis() >= start + UNKNOWN_DURATION_FALLBACK_MILLIS;
    }
 
+   /** 时长未知歌曲的兜底播放时长（毫秒）。 */
+   private static final long UNKNOWN_DURATION_FALLBACK_MILLIS = 10L * 60L * 1000L;
+
    private static boolean textField(JsonObject object, String key) {
-      return object.has(key) && !object.get(key).isJsonNull() && object.get(key).isJsonPrimitive() && !object.get(key).getAsString().isBlank();
+      return object.has(key) && !object.get(key).isJsonNull() && object.get(key).isJsonPrimitive() && !object.get(key).getAsString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
    }
 
    private static boolean numberField(JsonObject object, String key) {
@@ -813,9 +846,106 @@ public final class ServerCore {
       return new String[] { item.track().name(), item.track().performer() };
    }
 
-   public record QueueItem(SongEntryBrief track, UUID requesterUuid, String requesterName) {
+   public static final class QueueItem {
+      private final SongEntryBrief track;
+      private final UUID requesterUuid;
+      private final String requesterName;
+
+      public QueueItem(SongEntryBrief track, UUID requesterUuid, String requesterName) {
+         this.track = track;
+         this.requesterUuid = requesterUuid;
+         this.requesterName = requesterName;
+      }
+
+      public SongEntryBrief track() {
+         return track;
+      }
+      public UUID requesterUuid() {
+         return requesterUuid;
+      }
+      public String requesterName() {
+         return requesterName;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         QueueItem that = (QueueItem) other;
+         return java.util.Objects.equals(track, that.track) && java.util.Objects.equals(requesterUuid, that.requesterUuid) && java.util.Objects.equals(requesterName, that.requesterName);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(track, requesterUuid, requesterName);
+      }
+
+      @Override
+      public String toString() {
+         return "QueueItem(" + "track=" + track + ", " + "requesterUuid=" + requesterUuid + ", " + "requesterName=" + requesterName + ")";
+      }
    }
 
-   public record SongEntryBrief(String songId, String name, String performer, long lengthMs, String coverUri, String provider) {
+   public static final class SongEntryBrief {
+      private final String songId;
+      private final String name;
+      private final String performer;
+      private final long lengthMs;
+      private final String coverUri;
+      private final String provider;
+
+      public SongEntryBrief(String songId, String name, String performer, long lengthMs, String coverUri, String provider) {
+         this.songId = songId;
+         this.name = name;
+         this.performer = performer;
+         this.lengthMs = lengthMs;
+         this.coverUri = coverUri;
+         this.provider = provider;
+      }
+
+      public String songId() {
+         return songId;
+      }
+      public String name() {
+         return name;
+      }
+      public String performer() {
+         return performer;
+      }
+      public long lengthMs() {
+         return lengthMs;
+      }
+      public String coverUri() {
+         return coverUri;
+      }
+      public String provider() {
+         return provider;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         SongEntryBrief that = (SongEntryBrief) other;
+         return java.util.Objects.equals(songId, that.songId) && java.util.Objects.equals(name, that.name) && java.util.Objects.equals(performer, that.performer) && lengthMs == that.lengthMs && java.util.Objects.equals(coverUri, that.coverUri) && java.util.Objects.equals(provider, that.provider);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(songId, name, performer, lengthMs, coverUri, provider);
+      }
+
+      @Override
+      public String toString() {
+         return "SongEntryBrief(" + "songId=" + songId + ", " + "name=" + name + ", " + "performer=" + performer + ", " + "lengthMs=" + lengthMs + ", " + "coverUri=" + coverUri + ", " + "provider=" + provider + ")";
+      }
    }
 }

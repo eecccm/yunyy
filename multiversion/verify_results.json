@@ -1,0 +1,227 @@
+[
+  {
+    "name": "e1-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": true,
+    "rc": 0,
+    "seconds": 42.9,
+    "reason": ""
+  },
+  {
+    "name": "e1-legacyfabric",
+    "gradle": "9.7.0",
+    "jdk": 21,
+    "ok": true,
+    "rc": 0,
+    "seconds": 37.3,
+    "reason": ""
+  },
+  {
+    "name": "e10-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 56.3,
+    "reason": ""
+  },
+  {
+    "name": "e10-forge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": false,
+    "rc": 1,
+    "seconds": 86.2,
+    "reason": "A problem occurred configuring root project 'yunyy-mv-e10-forge'. > Process 'command 'C:\\Program Files\\Microsoft\\jdk-25.0.4.7-hotspot\\bin\\java.exe'' finished with non-zero exit value 1"
+  },
+  {
+    "name": "e10-neoforge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 35.2,
+    "reason": ""
+  },
+  {
+    "name": "e2-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 54.3,
+    "reason": ""
+  },
+  {
+    "name": "e2-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.9,
+    "reason": "CMD: cmd /c C:\\Users\\Administrator\\Desktop\\cloudmusic-sync-1.2\\work\\tools\\dist\\gradle-4.10.3\\bin\\gradle.bat --no-daemon tasks JDK: C:\\Program Files\\Eclipse Adoptium\\jdk-8.0.504.1-hotspot GRADLE: 4.10.3 [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e2-legacyfabric",
+    "gradle": "9.7.0",
+    "jdk": 21,
+    "ok": true,
+    "rc": 0,
+    "seconds": 33.6,
+    "reason": ""
+  },
+  {
+    "name": "e3-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 33.3,
+    "reason": ""
+  },
+  {
+    "name": "e3-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.8,
+    "reason": "C:\\Program Files\\Java\\jdk-17 GRADLE: 8.10.2 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation. Daemon will be stopped at the end of the build [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e4-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 75.8,
+    "reason": ""
+  },
+  {
+    "name": "e4-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.5,
+    "reason": "C:\\Program Files\\Java\\jdk-17 GRADLE: 8.10.2 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation. Daemon will be stopped at the end of the build [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e5-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 40.0,
+    "reason": ""
+  },
+  {
+    "name": "e5-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.7,
+    "reason": "C:\\Program Files\\Java\\jdk-17 GRADLE: 8.10.2 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation. Daemon will be stopped at the end of the build [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e6-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 164.0,
+    "reason": ""
+  },
+  {
+    "name": "e6-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.8,
+    "reason": "C:\\Program Files\\Java\\jdk-17 GRADLE: 8.10.2 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation. Daemon will be stopped at the end of the build [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e7-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 68.9,
+    "reason": ""
+  },
+  {
+    "name": "e7-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.7,
+    "reason": "C:\\Program Files\\Java\\jdk-17 GRADLE: 8.10.2 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation. Daemon will be stopped at the end of the build [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e7-neoforge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 16.5,
+    "reason": ""
+  },
+  {
+    "name": "e8-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 51.9,
+    "reason": ""
+  },
+  {
+    "name": "e8-forge",
+    "gradle": "9.8.2",
+    "jdk": 21,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 150.6,
+    "reason": "f mapped2obf[official-1.20.6] Mappings map2srg mapped2srg[official-1.20.6] Client Extra download[1.20.6][client] extract[mappings] mergeMappings extra[client] Client Maven POM pom[client-extra] Sources stripClient download[1.20.6][server] extractServer stripServer merge listLibraries [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e8-neoforge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 19.5,
+    "reason": ""
+  },
+  {
+    "name": "e9-fabric",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 68.4,
+    "reason": ""
+  },
+  {
+    "name": "e9-forge",
+    "gradle": "9.8.2",
+    "jdk": 21,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 152.6,
+    "reason": "d2obf[official-1.21.3] Mappings map2srg mapped2srg[official-1.21.3] Client Extra download[1.21.3][client] extract[mappings] mergeMappings extra[client] Client Maven POM pom[client-extra] Sources stripClient download[1.21.3][server] extractServer stripServer merge listLibraries rename [VERIFIER] TIMEOUT after 150s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e9-neoforge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": true,
+    "rc": 0,
+    "seconds": 19.4,
+    "reason": ""
+  }
+]

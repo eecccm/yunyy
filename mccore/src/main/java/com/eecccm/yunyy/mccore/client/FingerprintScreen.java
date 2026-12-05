@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -63,8 +64,8 @@ public final class FingerprintScreen extends ScrollFrame {
       this.scrollPanel.setContentHeight(contentBottom + 4 - (y - 14));
       this.scrollPanel.setSongEntryX(x + panelWidth + 6);
       this.scrollPanel.reset();
-      // 确保本机设备指纹完整（模组自包含自动生成，酷狗 VIP/用户信息校验需要配套设备）
-      VendorRegistry.ensureLocalFingerprint();
+      // 打开界面只读取现有指纹，不自动生成、不落盘：生成/保存必须由用户点「获取设备指纹」
+      // 或确认开启 VIP 显示，否则等于未经同意就为本机采集并保存设备标识。
       String[] cur = VendorRegistry.fingerprint();
       this.dfidField = new EditBox(this.font, x, y, panelWidth, 20, Component.translatable("yunyy.device.dfid"));
       this.dfidField.setValue(cur[0]);
@@ -92,7 +93,7 @@ public final class FingerprintScreen extends ScrollFrame {
          .bounds(x, y + 130, bw, 20).build());
       this.addRenderableWidget(Button.builder(Component.translatable("yunyy.device.paste"), button -> {
          String clipboard = this.minecraft.keyboardHandler.getClipboard();
-         if (clipboard == null || clipboard.isBlank()) {
+         if (clipboard == null || clipboard.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             this.status = Component.translatable("yunyy.device.clipboard_empty");
             this.statusColor = -34953;
             return;
@@ -216,7 +217,7 @@ public final class FingerprintScreen extends ScrollFrame {
          this.saveButton.active = true;
          if (error == null && account.active()) {
             boolean hasVip = VendorRegistry.vipProbeEnabled()
-                  && account.note() != null && !account.note().isBlank();
+                  && account.note() != null && !account.note().codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
             this.status = Component.translatable(
                   "yunyy.device.saved_valid",
                   DisplayNames.accountComponent(account.nickname()),

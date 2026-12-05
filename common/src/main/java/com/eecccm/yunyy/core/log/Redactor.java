@@ -62,7 +62,7 @@ public final class Redactor {
 
    /** 对整段已组装日志消息做兜底脱敏；null 返回 "null"。 */
    public static String message(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return raw == null ? "null" : raw;
       }
       String out = HEADER_LINE.matcher(raw).replaceAll("$1: ***");
@@ -73,7 +73,7 @@ public final class Redactor {
 
    /** 脱敏 URL：只保留 scheme://host:port/path，剥离 query 与 fragment（签名参数不进日志）。 */
    public static String url(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "null";
       }
       try {
@@ -93,7 +93,7 @@ public final class Redactor {
       if (host == null) {
          host = "";
       }
-      if (path == null || path.isBlank()) {
+      if (path == null || path.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          path = "/";
       }
       return host + path;
@@ -109,7 +109,7 @@ public final class Redactor {
          root = root.getCause();
       }
       String text = root.getMessage();
-      if (text == null || text.isBlank()) {
+      if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return root.getClass().getSimpleName();
       }
       text = message(text);

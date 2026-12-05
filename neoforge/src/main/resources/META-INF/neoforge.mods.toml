@@ -14,7 +14,7 @@ displayName="${mod_name}"
 description='''${mod_description}'''
 authors="${mod_authors}"
 logoFile="assets/yunyy/icon.png"
-credits="eecccm 与 AI 协作开发，部分内容由 AI 辅助生成"
+credits="eecccm 与 AI 协作开发，部分内容由 AI 辅助生成；基于 cloudmusic-sync (MIT, Copyright (c) doorbi) 重构扩展，派生部分依 MIT 保留版权，详见 jar 内 LICENSE-MIT"
 
 # 客户端 Mixin：与 Fabric 侧 yunyy.client.mixins.json 内容等价。
 # 缺这一段时 SyncPauseMixin（屏蔽 Minecraft 自身对云音乐声道的 unpause）与

@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,16 +27,47 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record SelectSongPacket(String json) implements CustomPacketPayload {
+public final class SelectSongPacket implements CustomPacketPayload {
+   private final String json;
+
+   public SelectSongPacket(String json) {
+      json = json == null ? "" : json;
+      this.json = json;
+   
+   }
+
+   public String json() {
+      return json;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      SelectSongPacket that = (SelectSongPacket) other;
+      return java.util.Objects.equals(json, that.json);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(json);
+   }
+
+   @Override
+   public String toString() {
+      return "SelectSongPacket(" + "json=" + json + ")";
+   }
+
    public static final Type<SelectSongPacket> TYPE = new Type<>(PacketIds.id("select_song"));
    public static final StreamCodec<RegistryFriendlyByteBuf, SelectSongPacket> CODEC = StreamCodec.composite(
       ByteBufCodecs.stringUtf8(4096), SelectSongPacket::json, SelectSongPacket::new
    );
 
-   public SelectSongPacket(String json) {
-      json = json == null ? "" : json;
-      this.json = json;
-   }
+
 
    public Type<? extends CustomPacketPayload> type() {
       return TYPE;

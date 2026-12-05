@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,16 +27,46 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record PlaylistImportPacket(String json) implements CustomPacketPayload {
-   public static final Type<PlaylistImportPacket> TYPE = new Type<>(PacketIds.id("playlist_import"));
-   public static final StreamCodec<RegistryFriendlyByteBuf, PlaylistImportPacket> CODEC = StreamCodec.composite(
-      ByteBufCodecs.stringUtf8(786432), PlaylistImportPacket::json, PlaylistImportPacket::new
-   );
+public final class PlaylistImportPacket implements CustomPacketPayload {
+   private final String json;
 
    public PlaylistImportPacket(String json) {
       json = json == null ? "" : json;
       this.json = json;
    }
+
+   public String json() {
+      return json;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlaylistImportPacket that = (PlaylistImportPacket) other;
+      return java.util.Objects.equals(json, that.json);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(json);
+   }
+
+   @Override
+   public String toString() {
+      return "PlaylistImportPacket(" + "json=" + json + ")";
+   }
+
+   public static final Type<PlaylistImportPacket> TYPE = new Type<>(PacketIds.id("playlist_import"));
+   public static final StreamCodec<RegistryFriendlyByteBuf, PlaylistImportPacket> CODEC = StreamCodec.composite(
+      ByteBufCodecs.stringUtf8(131072), PlaylistImportPacket::json, PlaylistImportPacket::new
+   );
+
+
 
    public Type<? extends CustomPacketPayload> type() {
       return TYPE;

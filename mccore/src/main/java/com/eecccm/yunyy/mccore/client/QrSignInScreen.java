@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -40,7 +41,9 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
 public final class QrSignInScreen extends ScrollFrame {
-   private static final ExecutorService LOGIN_THREAD = Executors.newSingleThreadExecutor(r -> {
+   // L3：两套二维码登录流程（网易云 trace / 平台网关）各自轮询最长 120 秒，
+   // 单线程池会让第二个登录界面排队等待；改为 2 线程，允许两个流程并行。
+   private static final ExecutorService LOGIN_THREAD = Executors.newFixedThreadPool(2, r -> {
       Thread thread = new Thread(r, "yunyy-qr-login");
       thread.setDaemon(true);
       return thread;
@@ -326,7 +329,7 @@ public final class QrSignInScreen extends ScrollFrame {
 
       graphics.centeredText(this.font, this.title, this.width / 2, 9, -1);
       graphics.centeredText(this.font, Component.translatable("yunyy.qr.local_hint"), this.width / 2, 21, -5592406);
-      if (this.prompt != null && !this.prompt.isBlank()) {
+      if (this.prompt != null && !this.prompt.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          graphics.centeredText(this.font, this.prompt, this.width / 2, this.statusY - 14, this.statusColor);
       }
       graphics.centeredText(this.font, this.status, this.width / 2, this.statusY, this.statusColor);

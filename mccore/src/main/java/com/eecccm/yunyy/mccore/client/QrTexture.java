@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -52,13 +53,17 @@ public final class QrTexture {
             byte[] bytes = java.util.Base64.getDecoder().decode(b64);
             image = NativeImage.read(new java.io.ByteArrayInputStream(bytes));
          } else {
+            Map<EncodeHintType, Object> hints = new java.util.EnumMap<>(EncodeHintType.class);
+            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.H);
+            hints.put(EncodeHintType.MARGIN, 2);
             BitMatrix matrix = new QRCodeWriter()
                .encode(
                   content,
                   BarcodeFormat.QR_CODE,
                   SIZE,
                   SIZE,
-                  Map.of(EncodeHintType.CHARACTER_SET, "UTF-8", EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.H, EncodeHintType.MARGIN, 2)
+                  hints
                );
             image = new NativeImage(SIZE, SIZE, false);
 

@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.eecccm.yunyy.mccore.mixin.client",
-  "compatibilityLevel": "JAVA_22",
+  "compatibilityLevel": "JAVA_21",
   "client": [
     "SyncPauseMixin",
     "TempCleanupMixin"

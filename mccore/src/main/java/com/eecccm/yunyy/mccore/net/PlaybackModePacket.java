@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,7 +27,39 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record PlaybackModePacket(int mode) implements CustomPacketPayload {
+public final class PlaybackModePacket implements CustomPacketPayload {
+   private final int mode;
+
+   public PlaybackModePacket(int mode) {
+      this.mode = mode;
+   }
+
+   public int mode() {
+      return mode;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlaybackModePacket that = (PlaybackModePacket) other;
+      return mode == that.mode;
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(mode);
+   }
+
+   @Override
+   public String toString() {
+      return "PlaybackModePacket(" + "mode=" + mode + ")";
+   }
+
    public static final Type<PlaybackModePacket> TYPE = new Type<>(PacketIds.id("playback_mode"));
    public static final StreamCodec<RegistryFriendlyByteBuf, PlaybackModePacket> CODEC = StreamCodec.composite(
       ByteBufCodecs.VAR_INT, PlaybackModePacket::mode, PlaybackModePacket::new

@@ -32,6 +32,66 @@ import com.eecccm.yunyy.core.platform.MusicVendor;
  * @param coverUri   封面图地址（可能为空）
  * @param addedAtMs  加入歌单的时间（毫秒，0=未知；歌单排序按该值从新到旧）
  */
-public record SongEntry(MusicVendor vendor, String songId, String name, String performer,
-      long lengthMs, String coverUri, long addedAtMs) {
+public final class SongEntry {
+   private final MusicVendor vendor;
+   private final String songId;
+   private final String name;
+   private final String performer;
+   private final long lengthMs;
+   private final String coverUri;
+   private final long addedAtMs;
+
+   public SongEntry(MusicVendor vendor, String songId, String name, String performer, long lengthMs, String coverUri, long addedAtMs) {
+      this.vendor = vendor;
+      this.songId = songId;
+      this.name = name;
+      this.performer = performer;
+      this.lengthMs = lengthMs;
+      this.coverUri = coverUri;
+      this.addedAtMs = addedAtMs;
+   }
+
+   public MusicVendor vendor() {
+      return vendor;
+   }
+   public String songId() {
+      return songId;
+   }
+   public String name() {
+      return name;
+   }
+   public String performer() {
+      return performer;
+   }
+   public long lengthMs() {
+      return lengthMs;
+   }
+   public String coverUri() {
+      return coverUri;
+   }
+   public long addedAtMs() {
+      return addedAtMs;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      SongEntry that = (SongEntry) other;
+      return java.util.Objects.equals(vendor, that.vendor) && java.util.Objects.equals(songId, that.songId) && java.util.Objects.equals(name, that.name) && java.util.Objects.equals(performer, that.performer) && lengthMs == that.lengthMs && java.util.Objects.equals(coverUri, that.coverUri) && addedAtMs == that.addedAtMs;
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(vendor, songId, name, performer, lengthMs, coverUri, addedAtMs);
+   }
+
+   @Override
+   public String toString() {
+      return "SongEntry(" + "vendor=" + vendor + ", " + "songId=" + songId + ", " + "name=" + name + ", " + "performer=" + performer + ", " + "lengthMs=" + lengthMs + ", " + "coverUri=" + coverUri + ", " + "addedAtMs=" + addedAtMs + ")";
+   }
 }

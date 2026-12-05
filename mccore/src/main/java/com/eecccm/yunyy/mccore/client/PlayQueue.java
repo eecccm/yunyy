@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -29,7 +30,7 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 
 public final class PlayQueue {
-   private static volatile List<PlayQueue.Song> songs = List.of();
+   private static volatile List<PlayQueue.Song> songs = java.util.Collections.emptyList();
    private static volatile int mode;
    private static volatile boolean hasPrevious;
 
@@ -58,7 +59,7 @@ public final class PlayQueue {
             }
          }
 
-         songs = List.copyOf(parsed);
+         songs = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(parsed));
          prepareNext();
       } catch (Exception var7) {
          clear();
@@ -66,7 +67,7 @@ public final class PlayQueue {
    }
 
    public static void clear() {
-      songs = List.of();
+      songs = java.util.Collections.emptyList();
       mode = 0;
       hasPrevious = false;
    }
@@ -80,14 +81,14 @@ public final class PlayQueue {
    }
 
    public static void updateLocal(List<PlayQueue.Song> localSongs, int localMode) {
-      songs = List.copyOf(localSongs);
+      songs = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(localSongs));
       mode = localMode;
       prepareNext();
    }
 
    private static void prepareNext() {
       if (!songs.isEmpty()) {
-         AccountSessionStore.warmStreamUrl(songs.getFirst().id());
+         AccountSessionStore.warmStreamUrl(songs.get(0).id());
       }
    }
 
@@ -96,11 +97,11 @@ public final class PlayQueue {
    }
 
    public static String nextTitle() {
-      return hasNext() ? songs.getFirst().title() : "";
+      return hasNext() ? songs.get(0).title() : "";
    }
 
    public static String nextArtist() {
-      return hasNext() ? songs.getFirst().artist() : "";
+      return hasNext() ? songs.get(0).artist() : "";
    }
 
    public static int queuedSongs() {
@@ -122,18 +123,73 @@ public final class PlayQueue {
    }
 
    public static String modeKey() {
-      return switch (mode) {
-         case 1 -> "yunyy.mode.list";
-         case 2 -> "yunyy.mode.single";
-         case 3 -> "yunyy.mode.shuffle";
-         default -> "yunyy.mode.seq";
-      };
+      switch (mode) {
+         case 1:
+            return "yunyy.mode.list";
+         case 2:
+            return "yunyy.mode.single";
+         case 3:
+            return "yunyy.mode.shuffle";
+         default:
+            return "yunyy.mode.seq";
+      }
    }
 
    public static String modeName() {
       return Component.translatable(modeKey()).getString();
    }
 
-   record Song(String id, String title, String artist, long duration, String requester) {
+   public static final class Song {
+      private final String id;
+      private final String title;
+      private final String artist;
+      private final long duration;
+      private final String requester;
+
+      public Song(String id, String title, String artist, long duration, String requester) {
+         this.id = id;
+         this.title = title;
+         this.artist = artist;
+         this.duration = duration;
+         this.requester = requester;
+      }
+
+      public String id() {
+         return id;
+      }
+      public String title() {
+         return title;
+      }
+      public String artist() {
+         return artist;
+      }
+      public long duration() {
+         return duration;
+      }
+      public String requester() {
+         return requester;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Song that = (Song) other;
+         return java.util.Objects.equals(id, that.id) && java.util.Objects.equals(title, that.title) && java.util.Objects.equals(artist, that.artist) && duration == that.duration && java.util.Objects.equals(requester, that.requester);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(id, title, artist, duration, requester);
+      }
+
+      @Override
+      public String toString() {
+         return "Song(" + "id=" + id + ", " + "title=" + title + ", " + "artist=" + artist + ", " + "duration=" + duration + ", " + "requester=" + requester + ")";
+      }
    }
 }

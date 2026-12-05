@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,7 +27,45 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record AuthPacket(int action, String provider) implements CustomPacketPayload {
+public final class AuthPacket implements CustomPacketPayload {
+   private final int action;
+   private final String provider;
+
+   public AuthPacket(int action, String provider) {
+      this.action = action;
+      this.provider = provider == null ? "netease" : provider;
+   
+   }
+
+   public int action() {
+      return action;
+   }
+   public String provider() {
+      return provider;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      AuthPacket that = (AuthPacket) other;
+      return action == that.action && java.util.Objects.equals(provider, that.provider);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(action, provider);
+   }
+
+   @Override
+   public String toString() {
+      return "AuthPacket(" + "action=" + action + ", " + "provider=" + provider + ")";
+   }
+
    public static final int LOGIN = 0;
    public static final int ACCOUNT = 1;
    public static final int LOGOUT = 2;
@@ -37,10 +76,7 @@ public record AuthPacket(int action, String provider) implements CustomPacketPay
       AuthPacket::new
    );
 
-   public AuthPacket(int action, String provider) {
-      this.action = action;
-      this.provider = provider == null ? "netease" : provider;
-   }
+
 
    public AuthPacket(int action) {
       this(action, "netease");

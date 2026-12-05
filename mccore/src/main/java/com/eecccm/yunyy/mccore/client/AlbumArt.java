@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -29,10 +30,10 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
+import com.eecccm.yunyy.core.net.http.HttpClient;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import javax.imageio.ImageIO;
@@ -84,7 +85,7 @@ public final class AlbumArt {
    public static void load(String rawUrl, String provider, String title, String artist) {
       clear();
       String label = songLabel(provider, title, artist);
-      if (rawUrl != null && !rawUrl.isBlank()) {
+      if (rawUrl != null && !rawUrl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          URI uri;
          try {
             uri = URI.create(rawUrl);
@@ -107,9 +108,9 @@ public final class AlbumArt {
    }
 
    private static String songLabel(String provider, String title, String artist) {
-      String p = provider == null || provider.isBlank() ? "?" : provider;
-      String t = title == null || title.isBlank() ? "?" : title;
-      String a = artist == null || artist.isBlank() ? "?" : artist;
+      String p = provider == null || provider.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "?" : provider;
+      String t = title == null || title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "?" : title;
+      String a = artist == null || artist.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "?" : artist;
       return "平台=" + p + "，歌曲《" + t + "》-" + a;
    }
 
@@ -140,7 +141,7 @@ public final class AlbumArt {
             response = client.send(request, BodyHandlers.ofByteArray());
             if (response.statusCode() >= 300 && response.statusCode() < 400) {
                String loc = response.headers().firstValue("Location").orElse(null);
-               if (loc == null || loc.isBlank()) {
+               if (loc == null || loc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   TraceLog.warn("封面重定向缺少 Location，{}", label);
                   return;
                }
@@ -244,7 +245,7 @@ public final class AlbumArt {
 
    private static URI thumbnailUri(URI uri) {
       String query = uri.getQuery();
-      String thumbnailQuery = query != null && !query.isBlank() ? query + "&param=128y128" : "param=128y128";
+      String thumbnailQuery = query != null && !query.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? query + "&param=128y128" : "param=128y128";
 
       try {
          return new URI(uri.getScheme(), uri.getUserInfo(), uri.getHost(), uri.getPort(), uri.getPath(), thumbnailQuery, null);

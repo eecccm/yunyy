@@ -57,13 +57,13 @@ public final class NeteaseGateway implements VendorGateway {
    public CompletableFuture<List<SongEntry>> search(String keyword, int page) {
       return AccountSessionStore.searchSongs(keyword, page).thenApply(list ->
             list.stream().map(t -> new SongEntry(MusicVendor.NETEASE, t.id(), t.title(),
-                  t.artist(), t.duration(), t.coverUrl(), 0L)).toList());
+                  t.artist(), t.duration(), t.coverUrl(), 0L)).collect(java.util.stream.Collectors.toList()));
    }
 
    @Override
    public CompletableFuture<List<PlaylistFolder>> fetchPlaylists() {
       return AccountSessionStore.fetchPlaylists().thenApply(list ->
-            list.stream().map(p -> new PlaylistFolder(p.id(), p.name(), p.trackCount())).toList());
+            list.stream().map(p -> new PlaylistFolder(p.id(), p.name(), p.trackCount())).collect(java.util.stream.Collectors.toList()));
    }
 
    @Override
@@ -72,7 +72,7 @@ public final class NeteaseGateway implements VendorGateway {
          List<SongEntry> entries = pt.tracks().stream()
                .map(t -> new SongEntry(MusicVendor.NETEASE, t.id(), t.title(),
                      t.artist(), t.duration(), t.coverUrl(), 0L))
-               .toList();
+               .collect(java.util.stream.Collectors.toList());
          return new PlaylistContents(pt.name(), entries);
       });
    }

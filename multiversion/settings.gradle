@@ -1,0 +1,5 @@
+rootProject.name = 'yunyy-multiversion'
+
+// core 与 api 是跨代共享的纯 Java 模块：零 MC 依赖，--release 8。
+include ':core'
+include ':api'

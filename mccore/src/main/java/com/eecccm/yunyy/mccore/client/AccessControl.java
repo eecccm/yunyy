@@ -20,7 +20,6 @@
 package com.eecccm.yunyy.mccore.client;
 import com.eecccm.yunyy.core.config.ServerPolicy;
 
-import com.eecccm.yunyy.core.config.ServerPolicy;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
@@ -53,13 +52,24 @@ public final class AccessControl {
          return true;
       }
       PermissionLevel need = PermissionLevel.byId(level);
-      Permission perm = switch (need) {
-         case MODERATORS -> Permissions.COMMANDS_MODERATOR;
-         case GAMEMASTERS -> Permissions.COMMANDS_GAMEMASTER;
-         case ADMINS -> Permissions.COMMANDS_ADMIN;
-         case OWNERS -> Permissions.COMMANDS_OWNER;
-         default -> null;
-      };
+      Permission perm;
+      switch (need) {
+         case MODERATORS:
+            perm = Permissions.COMMANDS_MODERATOR;
+            break;
+         case GAMEMASTERS:
+            perm = Permissions.COMMANDS_GAMEMASTER;
+            break;
+         case ADMINS:
+            perm = Permissions.COMMANDS_ADMIN;
+            break;
+         case OWNERS:
+            perm = Permissions.COMMANDS_OWNER;
+            break;
+         default:
+            perm = null;
+            break;
+      }
       return perm == null || player.permissions().hasPermission(perm);
    }
 }

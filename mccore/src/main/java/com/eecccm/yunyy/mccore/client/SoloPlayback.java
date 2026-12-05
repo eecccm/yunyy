@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -378,6 +379,67 @@ public final class SoloPlayback {
       message(Component.literal(text));
    }
 
-   private record SongEntry(String id, String title, String artist, long duration, String cover, String provider, String requester) {
+   private static final class SongEntry {
+      private final String id;
+      private final String title;
+      private final String artist;
+      private final long duration;
+      private final String cover;
+      private final String provider;
+      private final String requester;
+
+      public SongEntry(String id, String title, String artist, long duration, String cover, String provider, String requester) {
+         this.id = id;
+         this.title = title;
+         this.artist = artist;
+         this.duration = duration;
+         this.cover = cover;
+         this.provider = provider;
+         this.requester = requester;
+      }
+
+      public String id() {
+         return id;
+      }
+      public String title() {
+         return title;
+      }
+      public String artist() {
+         return artist;
+      }
+      public long duration() {
+         return duration;
+      }
+      public String cover() {
+         return cover;
+      }
+      public String provider() {
+         return provider;
+      }
+      public String requester() {
+         return requester;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         SongEntry that = (SongEntry) other;
+         return java.util.Objects.equals(id, that.id) && java.util.Objects.equals(title, that.title) && java.util.Objects.equals(artist, that.artist) && duration == that.duration && java.util.Objects.equals(cover, that.cover) && java.util.Objects.equals(provider, that.provider) && java.util.Objects.equals(requester, that.requester);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(id, title, artist, duration, cover, provider, requester);
+      }
+
+      @Override
+      public String toString() {
+         return "SongEntry(" + "id=" + id + ", " + "title=" + title + ", " + "artist=" + artist + ", " + "duration=" + duration + ", " + "cover=" + cover + ", " + "provider=" + provider + ", " + "requester=" + requester + ")";
+      }
    }
 }

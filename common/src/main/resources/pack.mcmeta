@@ -1,0 +1,15 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.yunyy.description"
+    },
+    "min_format": [
+      88,
+      0
+    ],
+    "max_format": [
+      97,
+      1
+    ]
+  }
+}

@@ -15,10 +15,12 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.core.crypto;
 
+import java.io.UnsupportedEncodingException;
 import java.math.BigInteger;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -33,15 +35,14 @@ import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
  * 纯 JDK 加密与编解码原语（跨服务商复用，不依赖任何外部库）。
  *
- * <p>凭证加密统一走 AES-GCM（随机 12 字节 IV，Base64(IV‖密文)）；
- * 酷狗协议另有 CBC/ECB/RSA 变体与「6 位随机 key + MD5 派生」的云歌单加密。</p>
+ * <p>凭证加密统一走 {@link LocalVault}（AES-GCM + YNV1 信封 + 设备码绑定）；
+ * 本类只保留平台协议需要的原语（CBC / RSA / MD5 / hex / URL 编码）。</p>
  */
 public final class SecretCipher {
 
@@ -120,74 +121,6 @@ public final class SecretCipher {
       }
    }
 
-   // ---------- AES-ECB ----------
-
-   public static String ecbEncryptHex(String data, String key) {
-      try {
-         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
-         cipher.init(Cipher.ENCRYPT_MODE,
-               new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "AES"));
-         return bytesToHex(cipher.doFinal(data.getBytes(StandardCharsets.UTF_8)));
-      } catch (Exception e) {
-         throw new IllegalStateException(e);
-      }
-   }
-
-   /** AES-ECB 解密（hex 输入），用于旧版本地凭证向后兼容（新数据一律 GCM）。 */
-   public static String ecbDecryptHex(String hexData, String key) {
-      try {
-         Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
-         cipher.init(Cipher.DECRYPT_MODE,
-               new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "AES"));
-         return new String(cipher.doFinal(hexToBytes(hexData)), StandardCharsets.UTF_8);
-      } catch (Exception e) {
-         throw new IllegalStateException(e);
-      }
-   }
-
-   // ---------- AES-GCM（凭证加密主方案） ----------
-
-   /**
-    * AES-GCM 加密：随机 12 字节 IV，输出 Base64(IV ‖ 密文)。
-    * key 为 hex（32 hex=16 字节 / 64 hex=32 字节）。
-    */
-   public static String gcmEncryptBase64(String plain, String keyHex) {
-      try {
-         byte[] key = hexToBytes(keyHex);
-         byte[] iv = new byte[12];
-         new SecureRandom().nextBytes(iv);
-         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"),
-               new GCMParameterSpec(128, iv));
-         byte[] ct = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-         byte[] out = new byte[iv.length + ct.length];
-         System.arraycopy(iv, 0, out, 0, iv.length);
-         System.arraycopy(ct, 0, out, iv.length, ct.length);
-         return Base64.getEncoder().encodeToString(out);
-      } catch (Exception e) {
-         throw new IllegalStateException(e);
-      }
-   }
-
-   /** AES-GCM 解密：输入 Base64(IV ‖ 密文)。 */
-   public static String gcmDecryptBase64(String data, String keyHex) {
-      try {
-         byte[] key = hexToBytes(keyHex);
-         byte[] all = Base64.getDecoder().decode(data);
-         if (all.length < 12 + 16) {
-            throw new IllegalArgumentException("invalid gcm blob");
-         }
-         byte[] iv = java.util.Arrays.copyOfRange(all, 0, 12);
-         byte[] ct = java.util.Arrays.copyOfRange(all, 12, all.length);
-         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-         cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
-               new GCMParameterSpec(128, iv));
-         return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
-      } catch (Exception e) {
-         throw new IllegalStateException(e);
-      }
-   }
-
    // ---------- RSA ----------
 
    /** RSA-ECB-PKCS1 加密（hex 大写），用于酷狗云歌单 portrait。 */
@@ -236,7 +169,12 @@ public final class SecretCipher {
    // ---------- 编码 ----------
 
    public static String urlEncode(String value) {
-      return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
+      try {
+         return URLEncoder.encode(value == null ? "" : value, "UTF-8");
+      } catch (UnsupportedEncodingException impossible) {
+         // UTF-8 是 JVM 规范强制支持的编码，这个分支不可达。
+         throw new IllegalStateException(impossible);
+      }
    }
 
    /** 参数按 key 排序后拼 k=v&…（签名用）。 */

@@ -1,0 +1,28 @@
+plugins {
+    id 'legacy-looming' version '1.16.1'
+}
+
+// yunyy 多版本骨架 · e1 / legacyfabric  (由 gen_eras.py 生成)
+// Gradle 9.7.0 / 运行 JDK 21 / 编译目标 Java 8
+
+group = 'com.eecccm.yunyy'
+version = '1.0.0'
+
+ext {
+    sharedCoreSrc = file('../../common/src/main/java')
+    sharedCoreRes = file('../../common/src/main/resources')
+    sharedApiSrc  = file('../api/src/main/java')
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.legacyfabric.net/' }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
+
+apply from: 'loader.gradle'

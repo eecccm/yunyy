@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -28,7 +29,7 @@ import net.minecraft.network.chat.Component;
 /**
  * 调试模式界面（云音乐主菜单"关闭"上方入口）。
  * <p>集中放置调试类功能：显示VIP状态开关、设备指纹（VIP增强）、播放信息 HUD 布局设置、歌词 HUD 设置。
- * 打开"显示VIP状态"时自动生成并保存完整设备指纹，保证跨电脑开箱即用。</p>
+ * 显示VIP状态默认关闭；由关改开时先展示确认区，用户确认后才生成并保存本机设备指纹。</p>
  */
 public final class TuningScreen extends ScrollFrame {
    private final Screen parent;
@@ -39,7 +40,7 @@ public final class TuningScreen extends ScrollFrame {
    private boolean vipPendingConfirm;
 
    public TuningScreen(Screen parent) {
-      super(Component.translatable("yunyy.debug.title"));
+      super(Component.translatable("yunyy.settings.title"));
       this.parent = parent;
    }
 
@@ -59,9 +60,9 @@ public final class TuningScreen extends ScrollFrame {
          .bounds(x, y, panelWidth, 20).build());
       int rowY = y + 28;
       if (this.vipPendingConfirm) {
-         this.addRenderableWidget(Button.builder(Component.translatable("yunyy.debug.confirm_vip"),
+         this.addRenderableWidget(Button.builder(Component.translatable("yunyy.settings.confirm_vip"),
             button -> this.confirmVipOn()).bounds(x, rowY, panelWidth, 20).build());
-         this.addRenderableWidget(Button.builder(Component.translatable("yunyy.debug.cancel_vip"),
+         this.addRenderableWidget(Button.builder(Component.translatable("yunyy.settings.cancel_vip"),
             button -> {
                this.vipPendingConfirm = false;
                this.status = Component.empty();
@@ -69,19 +70,19 @@ public final class TuningScreen extends ScrollFrame {
             }).bounds(x, rowY + 28, panelWidth, 20).build());
          rowY += 56;
       }
-      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.debug.fingerprint"),
+      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.settings.fingerprint"),
          button -> ScreenRegistry.set(this.minecraft, new FingerprintScreen(this)))
          .bounds(x, rowY, panelWidth, 20).build());
       // 播放信息 HUD 设置与歌词 HUD 设置合并为统一的 HUD 设置（布局/滑块/拖动 一体化预览界面）
-      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.debug.hud"),
+      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.settings.hud"),
          button -> ScreenRegistry.set(this.minecraft, new LayoutStudioScreen(this)))
          .bounds(x, rowY + 28, panelWidth, 20).build());
-      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.debug.back"), button -> this.onClose())
+      this.addRenderableWidget(Button.builder(Component.translatable("yunyy.settings.back"), button -> this.onClose())
          .bounds(x, rowY + 56, panelWidth, 20).build());
    }
 
    private static Component vipText() {
-      return Component.translatable("yunyy.debug.vip", VendorRegistry.vipProbeEnabled() ? Component.translatable("yunyy.debug.on") : Component.translatable("yunyy.debug.off"));
+      return Component.translatable("yunyy.settings.vip", VendorRegistry.vipProbeEnabled() ? Component.translatable("yunyy.settings.on") : Component.translatable("yunyy.settings.off"));
    }
 
    /** 切换显示VIP状态：开→关 直接切换；关→开 先展示确认区，由用户决定是否开启（开启会自动生成设备指纹）。 */
@@ -89,7 +90,7 @@ public final class TuningScreen extends ScrollFrame {
       if (VendorRegistry.vipProbeEnabled()) {
          // 开→关：直接关闭
          this.vipPendingConfirm = false;
-         this.status = Component.translatable("yunyy.debug.vip_closed");
+         this.status = Component.translatable("yunyy.settings.vip_closed");
          this.statusColor = -5592406;
          VendorRegistry.setVipProbeEnabled(false);
          this.vipButton.setMessage(vipText());
@@ -98,7 +99,7 @@ public final class TuningScreen extends ScrollFrame {
       }
       // 关→开：先进入确认状态，让用户决定，不直接开启
       this.vipPendingConfirm = true;
-      this.status = Component.translatable("yunyy.debug.vip_confirm_hint");
+      this.status = Component.translatable("yunyy.settings.vip_confirm_hint");
       this.statusColor = -137;
       this.rebuildWidgets();
    }
@@ -107,10 +108,10 @@ public final class TuningScreen extends ScrollFrame {
    private void confirmVipOn() {
       if (VendorRegistry.ensureLocalFingerprint()) {
          VendorRegistry.setVipProbeEnabled(true);
-         this.status = Component.translatable("yunyy.debug.vip_on_ok");
+         this.status = Component.translatable("yunyy.settings.vip_on_ok");
          this.statusColor = -8921720;
       } else {
-         this.status = Component.translatable("yunyy.debug.vip_init_fail");
+         this.status = Component.translatable("yunyy.settings.vip_init_fail");
          this.statusColor = -13210;
       }
       this.vipPendingConfirm = false;
@@ -121,8 +122,8 @@ public final class TuningScreen extends ScrollFrame {
    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
       this.extractTransparentBackground(graphics);
       graphics.centeredText(this.font, this.title, this.width / 2, this.height / 2 - 106, -1);
-      graphics.centeredText(this.font, Component.translatable("yunyy.debug.hint"), this.width / 2, this.height / 2 - 90, -5592406);
-      if (!this.status.getString().isBlank()) {
+      graphics.centeredText(this.font, Component.translatable("yunyy.settings.hint"), this.width / 2, this.height / 2 - 90, -5592406);
+      if (!this.status.getString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          graphics.centeredText(this.font, this.status, this.width / 2, this.height / 2 + 84, this.statusColor);
       }
       this.renderScrolled(graphics, mouseX, mouseY, delta);

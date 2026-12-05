@@ -1,0 +1,37 @@
+// api：跨代接口层。
+//
+// 这里只放"签名稳定、实现随代变化"的抽象。它不依赖 core，也不依赖 MC，
+// 因此可以为空、可以极薄 —— 目的是把 core 与各代适配层解耦。
+//
+// 典型内容：
+//   HttpTransport   —— 替代 java.net.http（Java 11+），core 只调这个接口
+//   AudioSink       —— 各代音频输出差异
+//   GuiHost         —— 各代界面容器
+//   LogSink         —— 各代日志
+
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+}
+
+sourceSets {
+    main {
+        java.srcDir 'src/main/java'
+    }
+}
+
+dependencies {
+    api project(':core')
+}
+
+jar {
+    archiveFileName = "yunyy-api-${project.version}.jar"
+}

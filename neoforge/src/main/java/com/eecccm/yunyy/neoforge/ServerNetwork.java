@@ -95,7 +95,8 @@ public final class ServerNetwork implements ServerCore.Net {
     */
    private static void withSender(IPayloadContext context,
                                   BiConsumer<MinecraftServer, ServerPlayer> action) {
-      if (context.player() instanceof ServerPlayer player) {
+      if (context.player() instanceof ServerPlayer) {
+         ServerPlayer player = (ServerPlayer) context.player();
          action.accept(serverOf(player), player);
       }
    }
@@ -146,14 +147,17 @@ public final class ServerNetwork implements ServerCore.Net {
    /** 游戏总线事件接线（命令、tick、连接、生命周期）。 */
    public static void registerGameEvents(IEventBus bus) {
       bus.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(ServerCore.commandTree()));
-      bus.addListener((ServerTickEvent event) -> ServerCore.onTick(event.getServer()));
+      // 26.2 的 ServerTickEvent 为抽象类，监听器注册在拆出的具体子类 Post 上，保持每 tick 一次
+      bus.addListener((ServerTickEvent.Post event) -> ServerCore.onTick(event.getServer()));
       bus.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
-         if (event.getEntity() instanceof ServerPlayer player) {
+         if (event.getEntity() instanceof ServerPlayer) {
+         ServerPlayer player = (ServerPlayer) event.getEntity();
             ServerCore.onPlayerJoin(serverOf(player), player);
          }
       });
       bus.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
-         if (event.getEntity() instanceof ServerPlayer player) {
+         if (event.getEntity() instanceof ServerPlayer) {
+         ServerPlayer player = (ServerPlayer) event.getEntity();
             ServerCore.onPlayerLeave(serverOf(player), player);
          }
       });

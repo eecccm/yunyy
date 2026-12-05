@@ -51,7 +51,7 @@ public final class SyncChannels {
    }
 
    static List<ServerPlayer> sharedListeners(MinecraftServer server) {
-      return server.getPlayerList().getPlayers().stream().filter(SyncChannels::shared).toList();
+      return server.getPlayerList().getPlayers().stream().filter(SyncChannels::shared).collect(java.util.stream.Collectors.toList());
    }
 
    static void onJoin(MinecraftServer server, ServerPlayer player) {
@@ -65,9 +65,15 @@ public final class SyncChannels {
 
    public static void dispatch(MinecraftServer server, ServerPlayer player, int action, String value) {
       switch (action) {
-         case 0 -> enterShared(player);
-         case 1 -> enterSolo(player);
-         default -> player.sendSystemMessage(Component.translatable("yunyy.msg.mode_unsupported"));
+         case 0:
+            enterShared(player);
+            break;
+         case 1:
+            enterSolo(player);
+            break;
+         default:
+            player.sendSystemMessage(Component.translatable("yunyy.msg.mode_unsupported"));
+            break;
       }
    }
 

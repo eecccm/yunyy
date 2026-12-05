@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -47,9 +48,9 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
    private static final int TRACK_PAGE_SIZE = 5;
    private static final int MAX_IMPORT = 500;
    private final Screen parent;
-   private List<PlaylistFolder> playlists = List.of();
+   private List<PlaylistFolder> playlists = java.util.Collections.emptyList();
    private PlaylistContents selected;
-   private List<SongEntry> filtered = List.of();
+   private List<SongEntry> filtered = java.util.Collections.emptyList();
    private final Set<String> checked = new HashSet<>();
    private EditBox filterBox;
    private int page;
@@ -246,7 +247,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
       String query = this.filterBox.getValue().trim().toLowerCase();
       this.filtered = query.isEmpty()
          ? this.selected.tracks()
-         : this.selected.tracks().stream().filter(song -> song.name().toLowerCase().contains(query) || song.performer().toLowerCase().contains(query)).toList();
+         : this.selected.tracks().stream().filter(song -> song.name().toLowerCase().contains(query) || song.performer().toLowerCase().contains(query)).collect(java.util.stream.Collectors.toList());
       this.page = 0;
       this.confirmingAll = false;
       this.rebuildWidgets();
@@ -255,7 +256,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
    private void addPage() {
       int start = this.page * TRACK_PAGE_SIZE;
       int end = Math.min(start + TRACK_PAGE_SIZE, this.filtered.size());
-      this.submit(this.filtered.subList(start, end).stream().map(SongEntry::songId).toList());
+      this.submit(this.filtered.subList(start, end).stream().map(SongEntry::songId).collect(java.util.stream.Collectors.toList()));
    }
 
    private void addAll() {
@@ -263,12 +264,12 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
          this.confirmingAll = true;
          this.rebuildWidgets();
       } else {
-         this.submit(this.selected.tracks().stream().map(SongEntry::songId).limit(MAX_IMPORT).toList());
+         this.submit(this.selected.tracks().stream().map(SongEntry::songId).limit(MAX_IMPORT).collect(java.util.stream.Collectors.toList()));
       }
    }
 
    private void addRandom(int count) {
-      List<String> ids = new ArrayList<>(this.selected.tracks().stream().map(SongEntry::songId).toList());
+      List<String> ids = new ArrayList<>(this.selected.tracks().stream().map(SongEntry::songId).collect(java.util.stream.Collectors.toList()));
       Collections.shuffle(ids);
       this.submit(ids.subList(0, Math.min(count, ids.size())));
    }
@@ -303,7 +304,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
          this.statusColor = -137;
          int serial = ++this.submitSerial;
          this.rebuildWidgets();
-         warmUp(tracks.getFirst()).whenComplete((unused, error) -> this.minecraft.execute(() -> {
+         warmUp(tracks.get(0)).whenComplete((unused, error) -> this.minecraft.execute(() -> {
             if (serial == this.submitSerial) {
                if (error != null) {
                   String msg = ErrorMessages.text(error);
@@ -311,14 +312,14 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
                   this.status = Component.translatable("yunyy.playlist.first_fail", msg).getString();
                   this.statusColor = -65536;
                   this.rebuildWidgets();
-                  PlaylistBrowserScreen.showMessage(Component.translatable("yunyy.playlist.first_fail_chat", tracks.getFirst().name(), msg).getString());
+                  PlaylistBrowserScreen.showMessage(Component.translatable("yunyy.playlist.first_fail_chat", tracks.get(0).name(), msg).getString());
                } else {
                   this.sendSongEntrys(tracks);
                }
             }
          }));
       } else {
-         warmUp(tracks.getFirst());
+         warmUp(tracks.get(0));
          this.sendSongEntrys(tracks);
       }
    }
@@ -345,7 +346,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
 
       root.add("tracks", array);
       if (SyncSnapshot.personal()) {
-         SoloPlayback.addAll(tracks.getFirst(), tracks.subList(1, tracks.size()));
+         SoloPlayback.addAll(tracks.get(0), tracks.subList(1, tracks.size()));
          ClientI18n.send(this.minecraft.player, Component.translatable("yunyy.playlist.personal_added", tracks.size()));
       } else {
          ClientNet.get().send(new PlaylistImportPacket(root.toString()));
@@ -356,7 +357,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
    }
 
    private void retry() {
-      this.playlists = List.of();
+      this.playlists = java.util.Collections.emptyList();
       this.selected = null;
       this.loading = true;
       this.status = Component.translatable("yunyy.playlist.loading", VendorRegistry.activeVendor().label).getString();
@@ -365,7 +366,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
 
    private void backToList() {
       this.selected = null;
-      this.filtered = List.of();
+      this.filtered = java.util.Collections.emptyList();
       this.checked.clear();
       this.filterBox = null;
       this.page = 0;
@@ -403,7 +404,7 @@ public final class PlaylistBrowserScreen extends ScrollFrame {
 
    private static String format(long millis) {
       long s = Math.max(0L, millis / 1000L);
-      return "%d:%02d".formatted(s / 60L, s % 60L);
+      return String.format("%d:%02d", s / 60L, s % 60L);
    }
 
    private static void showMessage(String text) {

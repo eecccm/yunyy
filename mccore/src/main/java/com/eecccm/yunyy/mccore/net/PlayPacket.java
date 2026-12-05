@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,9 +27,79 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record PlayPacket(
-   String songId, String title, String artist, String audioUrl, String coverUrl, long startAtMillis, long serverSentAtMillis, long durationMillis, String provider
-) implements CustomPacketPayload {
+public final class PlayPacket implements CustomPacketPayload {
+   private final String songId;
+   private final String title;
+   private final String artist;
+   private final String audioUrl;
+   private final String coverUrl;
+   private final long startAtMillis;
+   private final long serverSentAtMillis;
+   private final long durationMillis;
+   private final String provider;
+
+   public PlayPacket(String songId, String title, String artist, String audioUrl, String coverUrl, long startAtMillis, long serverSentAtMillis, long durationMillis, String provider) {
+      this.songId = songId;
+      this.title = title;
+      this.artist = artist;
+      this.audioUrl = audioUrl;
+      this.coverUrl = coverUrl;
+      this.startAtMillis = startAtMillis;
+      this.serverSentAtMillis = serverSentAtMillis;
+      this.durationMillis = durationMillis;
+      this.provider = provider;
+   }
+
+   public String songId() {
+      return songId;
+   }
+   public String title() {
+      return title;
+   }
+   public String artist() {
+      return artist;
+   }
+   public String audioUrl() {
+      return audioUrl;
+   }
+   public String coverUrl() {
+      return coverUrl;
+   }
+   public long startAtMillis() {
+      return startAtMillis;
+   }
+   public long serverSentAtMillis() {
+      return serverSentAtMillis;
+   }
+   public long durationMillis() {
+      return durationMillis;
+   }
+   public String provider() {
+      return provider;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlayPacket that = (PlayPacket) other;
+      return java.util.Objects.equals(songId, that.songId) && java.util.Objects.equals(title, that.title) && java.util.Objects.equals(artist, that.artist) && java.util.Objects.equals(audioUrl, that.audioUrl) && java.util.Objects.equals(coverUrl, that.coverUrl) && startAtMillis == that.startAtMillis && serverSentAtMillis == that.serverSentAtMillis && durationMillis == that.durationMillis && java.util.Objects.equals(provider, that.provider);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(songId, title, artist, audioUrl, coverUrl, startAtMillis, serverSentAtMillis, durationMillis, provider);
+   }
+
+   @Override
+   public String toString() {
+      return "PlayPacket(" + "songId=" + songId + ", " + "title=" + title + ", " + "artist=" + artist + ", " + "audioUrl=" + audioUrl + ", " + "coverUrl=" + coverUrl + ", " + "startAtMillis=" + startAtMillis + ", " + "serverSentAtMillis=" + serverSentAtMillis + ", " + "durationMillis=" + durationMillis + ", " + "provider=" + provider + ")";
+   }
+
    public static final Type<PlayPacket> TYPE = new Type<>(PacketIds.id("play"));
    public static final StreamCodec<RegistryFriendlyByteBuf, PlayPacket> CODEC = StreamCodec.ofMember(PlayPacket::encode, PlayPacket::decode);
 

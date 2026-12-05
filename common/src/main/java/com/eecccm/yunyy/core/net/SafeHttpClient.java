@@ -26,10 +26,10 @@ import com.eecccm.yunyy.core.log.Redactor;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpHeaders;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpClient;
+import com.eecccm.yunyy.core.net.http.HttpHeaders;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -62,14 +62,16 @@ public final class SafeHttpClient {
    private SafeHttpClient() {
    }
 
-   /**
-    * 凭证 / 账号通道一律直连，不挂全局代理：Cookie、token、dfid 不得经第三方代理中转。
-    * 代理仅由音频 CDN 通道（PlaybackEngine 403 重试）与无凭证封面下载各自显式挂载。
-    */
+   /* 凭证 / 账号通道一律直连，不挂全局代理：Cookie、token、dfid 不得经第三方代理中转。
+      代理仅由音频 CDN 通道（PlaybackEngine 403 重试）与无凭证封面下载各自显式挂载。 */
+   /** 流式读取硬上限：超过即由 HttpClient.readAll 抛 IOException，避免先把超大响应读满堆再判大小。 */
+   private static final int MAX_READ_BYTES = 16 * 1024 * 1024;
+
    private static HttpClient buildClient(boolean http2) {
       HttpClient.Builder b = HttpClient.newBuilder()
             .version(http2 ? HttpClient.Version.HTTP_2 : HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
+            .maxBodyBytes(MAX_READ_BYTES)
             .followRedirects(HttpClient.Redirect.NEVER);
       return b.build();
    }
@@ -103,7 +105,7 @@ public final class SafeHttpClient {
          if (resp.statusCode() >= 300 && resp.statusCode() < 400
                && "GET".equalsIgnoreCase(current.method())) {
             String location = resp.headers().firstValue("Location").orElse(null);
-            if (location == null || location.isBlank()) {
+            if (location == null || location.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                return resp;
             }
             URI next;
@@ -171,7 +173,7 @@ public final class SafeHttpClient {
                   return wrapString(resp, "");
                }
                String location = resp.headers().firstValue("Location").orElse(null);
-               if (location == null || location.isBlank()) {
+               if (location == null || location.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   return wrapString(resp, "");
                }
                URI next;
@@ -410,9 +412,15 @@ public final class SafeHttpClient {
          return false;
       }
       String h = host.toLowerCase();
+      // 说明：本表只用于「http 明文通道」放行（https 一律走 DNS 保留段校验，不受此限）。
+      // 因此只列出各平台音频 / 图片真正可能以 http 下发的 CDN 子域；原先放行整个
+      // .qq.com 会让任意 qq.com 子域都可通过明文通道，此处收窄到具体的媒体域。
       return h.endsWith(".kugou.com") || h.endsWith(".kqcdn.com")
             || h.endsWith(".music.126.net") || h.equals("music.163.com") || h.endsWith(".music.163.com")
-            || h.endsWith(".gtimg.cn") || h.endsWith(".qq.com") || h.endsWith(".y.qq.com");
+            || h.endsWith(".gtimg.cn")
+            || h.endsWith(".stream.qqmusic.qq.com")
+            || h.endsWith(".music.tc.qq.com")
+            || h.endsWith(".y.qq.com");
    }
 
    /**
@@ -420,7 +428,7 @@ public final class SafeHttpClient {
     * 仅识别 IP 字面量；域名不做 DNS 解析（残余风险见安全报告：需攻击者控制白名单域 DNS 才能触发）。
     */
    public static boolean isReservedPrivateHost(String host) {
-      if (host == null || host.isBlank()) {
+      if (host == null || host.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return false;
       }
       String h = host.trim();
@@ -495,7 +503,7 @@ public final class SafeHttpClient {
       if (host == null) {
          host = "";
       }
-      if (path == null || path.isBlank()) {
+      if (path == null || path.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          path = "/";
       }
       return host + path;
@@ -506,7 +514,7 @@ public final class SafeHttpClient {
     * 去除换行与控制字符、截断到 300 字符；不用于玩家上屏。
     */
    public static String describeBody(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       String cleaned = raw.replaceAll("[\\r\\n\\t\\p{Cntrl}]", " ").trim();

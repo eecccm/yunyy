@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -171,15 +172,15 @@ public final class LyricOverlay {
     *  段语义：3 段格式 = 音译+原文+翻译（首段为音译）；2 段格式 = 原文+翻译（无独立音译段）；
     *  1 段 = 纯原文。显示开关只隐藏对应段：关音译只隐藏 3 段格式的首段，其余段不受影响。 */
    private static Sentence build(Font font, String text, boolean isCurrent) {
-      if (text == null || text.isBlank()) {
-         return new Sentence(List.of());
+      if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
+         return new Sentence(java.util.Collections.emptyList());
       }
       String[] segs = text.split("\u0001", -1);
       List<Row> rows = new ArrayList<>();
       int shown = 0;
       for (int i = 0; i < segs.length && shown < 3; i++) {
          String part = segs[i].trim();
-         if (part.isBlank()) {
+         if (part.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          boolean isRoma = segs.length >= 3 && i == 0;          // 仅 3 段格式有音译段
@@ -208,7 +209,7 @@ public final class LyricOverlay {
       // 过滤后若一句都不剩（极端情况），回退显示首段，保证 3 句模式始终稳定显示 3 句
       if (rows.isEmpty() && segs.length > 0) {
          String fallback = segs[0].trim();
-         if (!fallback.isBlank()) {
+         if (!fallback.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             rows.addAll(wrap(font, fallback, MAX_LINE_WIDTH, -9574913, false));
          }
       }
@@ -242,7 +243,7 @@ public final class LyricOverlay {
 
    /** 缺失提示（无音译/无翻译）：仅当整首歌完全没有对应段落时才提示。 */
    private static String missHintText(String text) {
-      if (!(FeatureSwitch.lyricRomaji || FeatureSwitch.lyricTranslation) || text == null || text.isBlank()) {
+      if (!(FeatureSwitch.lyricRomaji || FeatureSwitch.lyricTranslation) || text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return null;
       }
       List<String> miss = new ArrayList<>();
@@ -258,9 +259,81 @@ public final class LyricOverlay {
       return "— " + String.join("/", miss) + " —";
    }
 
-   private record Row(String text, int color, boolean shadow) {
+   private static final class Row {
+      private final String text;
+      private final int color;
+      private final boolean shadow;
+
+      public Row(String text, int color, boolean shadow) {
+         this.text = text;
+         this.color = color;
+         this.shadow = shadow;
+      }
+
+      public String text() {
+         return text;
+      }
+      public int color() {
+         return color;
+      }
+      public boolean shadow() {
+         return shadow;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Row that = (Row) other;
+         return java.util.Objects.equals(text, that.text) && color == that.color && shadow == that.shadow;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(text, color, shadow);
+      }
+
+      @Override
+      public String toString() {
+         return "Row(" + "text=" + text + ", " + "color=" + color + ", " + "shadow=" + shadow + ")";
+      }
    }
 
-   private record Sentence(List<Row> rows) {
+   private static final class Sentence {
+      private final List<Row> rows;
+
+      public Sentence(List<Row> rows) {
+         this.rows = rows;
+      }
+
+      public List<Row> rows() {
+         return rows;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Sentence that = (Sentence) other;
+         return java.util.Objects.equals(rows, that.rows);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(rows);
+      }
+
+      @Override
+      public String toString() {
+         return "Sentence(" + "rows=" + rows + ")";
+      }
    }
 }

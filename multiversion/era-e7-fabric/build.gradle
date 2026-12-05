@@ -1,0 +1,27 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.4'
+}
+
+// yunyy 多版本骨架 · e7 / fabric  (由 gen_eras.py 生成)
+// Gradle 9.8.2 / 运行 JDK 25 / 编译目标 Java 17
+
+group = 'com.eecccm.yunyy'
+version = '1.0.0'
+
+ext {
+    sharedCoreSrc = file('../../common/src/main/java')
+    sharedCoreRes = file('../../common/src/main/resources')
+    sharedApiSrc  = file('../api/src/main/java')
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+apply from: 'loader.gradle'

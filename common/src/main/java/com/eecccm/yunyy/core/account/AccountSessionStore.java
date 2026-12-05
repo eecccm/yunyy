@@ -15,11 +15,14 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.core.account;
 
+import com.eecccm.yunyy.core.crypto.LocalVault;
 import com.eecccm.yunyy.core.crypto.SecretCipher;
+import com.eecccm.yunyy.core.crypto.VaultHub;
 import com.eecccm.yunyy.core.config.FeatureSwitch;
 import com.eecccm.yunyy.core.error.VendorError;
 import com.eecccm.yunyy.core.error.VendorException;
@@ -39,9 +42,9 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpClient;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,8 +77,6 @@ public final class AccountSessionStore {
 
    private static final Path SESSIONS_FILE =
          StorageLocations.configDir().resolve("yunyy-account.properties");
-   private static final Path DEVICE_KEY =
-         StorageLocations.configDir().resolve("yunyy-account.key");
    private static final HttpClient DIRECT_HTTP = HttpClient.newBuilder()
          .connectTimeout(Duration.ofSeconds(10L))
          .followRedirects(HttpClient.Redirect.NEVER)
@@ -83,8 +84,9 @@ public final class AccountSessionStore {
 
    private static volatile String credential = "";
    private static volatile String displayName = "";
-   /** 本地 AES 密钥（32 hex=16 字节 或 64 hex=32 字节），与凭证文件分离。 */
-   private static volatile String localKey = "";
+   /** 解密失败字段：persist 必须保留其磁盘原值，绝不覆盖（W9）。 */
+   private static final java.util.Set<String> FAILED_FIELDS =
+         java.util.Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
    private static final long STREAM_CACHE_MILLIS = Duration.ofMinutes(5L).toMillis();
    private static final Map<String, CachedStream> STREAM_CACHE = new ConcurrentHashMap<>();
@@ -93,8 +95,10 @@ public final class AccountSessionStore {
    }
 
    public static void load() {
-      localKey = loadKey();
+      FAILED_FIELDS.clear();
       if (!Files.isRegularFile(SESSIONS_FILE)) {
+         credential = "";
+         displayName = "";
          return;
       }
       Properties p = new Properties();
@@ -102,84 +106,47 @@ public final class AccountSessionStore {
          p.load(reader);
          displayName = p.getProperty("nickname", "");
          String encrypted = p.getProperty("cookieEnc", "");
-         if (!encrypted.isBlank()) {
+         boolean encHasValue = !encrypted.codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
+         if (encHasValue) {
+            LocalVault vault;
             try {
-               credential = SecretCipher.gcmDecryptBase64(encrypted, localKey);
-               persist();
-               TraceLog.info("本地登录凭证已升级为 AES-GCM 加密存储");
-            } catch (Exception gcmFail) {
-               try {
-                  credential = SecretCipher.ecbDecryptHex(encrypted, localKey);
-                  persist();
-                  TraceLog.info("本地登录凭证已从旧格式迁移为 AES-GCM 加密存储");
-               } catch (Exception ecbFail) {
-                  credential = "";
-                  TraceLog.warn("本地登录凭证解密失败（密钥丢失或文件损坏），请重新登录");
-               }
+               vault = VaultHub.instance();
+            } catch (Exception e) {
+               FAILED_FIELDS.add("cookieEnc");
+               credential = "";
+               TraceLog.warn("保险箱不可用，凭证未加载；请重新登录");
+               return;
+            }
+            try {
+               credential = vault.decrypt(encrypted, "credential", "account.cookie");
+            } catch (Exception e) {
+               FAILED_FIELDS.add("cookieEnc");
+               credential = "";
+               TraceLog.warn("凭据与本机不匹配或已损坏，请重新登录");
             }
          } else {
-            credential = p.getProperty("cookie", "");
-            if (!credential.isBlank() && !localKey.isBlank()) {
-               try {
-                  persist();
-                  TraceLog.info("旧版明文凭证已迁移为 AES-GCM 加密存储");
-               } catch (IOException e) {
-                  TraceLog.warn("旧版凭证迁移加密失败");
-               }
-            }
+            credential = "";
          }
       } catch (Exception e) {
          TraceLog.warn("无法读取本地网易云登录状态");
       }
    }
 
-   /** 读取/生成本机凭证加密密钥（与凭证分离存放，避免明文 Cookie 落盘）。 */
-   private static String loadKey() {
-      if (Files.isRegularFile(DEVICE_KEY)) {
-         try {
-            String key = Files.readString(DEVICE_KEY, StandardCharsets.UTF_8).trim();
-            if (key.length() == 32 || key.length() == 64) {
-               return key;
-            }
-         } catch (Exception ignored) {
-         }
-      }
-      String key = randomToken(64);
-      try {
-         Files.createDirectories(DEVICE_KEY.getParent());
-         Files.writeString(DEVICE_KEY, key, StandardCharsets.UTF_8);
-         hardenKeyFile();
-      } catch (Exception e) {
-         TraceLog.warn("无法保存本地凭证加密密钥");
-      }
-      return key;
-   }
-
-   /** 跨平台收紧密钥文件权限：POSIX rw-------；Windows ACL 仅当前用户可读（T-06）。 */
-   private static void hardenKeyFile() {
-      FileSecurity.hardenFile(DEVICE_KEY);
-      FileSecurity.hardenDirectory(DEVICE_KEY.getParent());
-   }
-
-   private static String randomToken(int length) {
-      StringBuilder sb = new StringBuilder();
-      SecureRandom random = new SecureRandom();
-      String alphabet = "0123456789abcdef";
-      for (int i = 0; i < length; i++) {
-         sb.append(alphabet.charAt(random.nextInt(16)));
-      }
-      return sb.toString();
-   }
 
    private static String encryptCredential(String plain) {
-      if (plain.isBlank() || localKey.isBlank()) {
+      if (plain.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
-      return SecretCipher.gcmEncryptBase64(plain, localKey);
+      try {
+         return VaultHub.instance().encrypt(plain, "credential", "account.cookie");
+      } catch (Exception e) {
+         TraceLog.warn("凭证加密失败，字段不会写入");
+         return "";
+      }
    }
 
    public static boolean hasSession() {
-      return !credential.isBlank();
+      return !credential.codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
    }
 
    public static String displayName() {
@@ -212,7 +179,7 @@ public final class AccountSessionStore {
       }
       try {
          String musicU = partOf(credential, "MUSIC_U");
-         if (musicU.isBlank()) {
+         if (musicU.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.STREAM_RESOLVE_FAILED);
          }
          String buildVersion = Long.toString(now / 1000L);
@@ -247,7 +214,7 @@ public final class AccountSessionStore {
                .header("Cookie", clientCookie)
                .header("Content-Type", "application/x-www-form-urlencoded")
                .POST(HttpRequest.BodyPublishers.ofString(
-                     "params=" + URLEncoder.encode(params, StandardCharsets.UTF_8)))
+                     "params=" + com.eecccm.yunyy.core.crypto.SecretCipher.urlEncode(params)))
                .build();
          HttpResponse<String> response = safeSend(request);
          if (response.statusCode() != 200) {
@@ -332,7 +299,7 @@ public final class AccountSessionStore {
    public static CompletableFuture<Profile> importCredential(String rawCookie) {
       return CompletableFuture.supplyAsync(() -> {
          String sanitized = filterAllowed(rawCookie);
-         if (sanitized.isBlank()) {
+         if (sanitized.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.COOKIE_MISSING_FIELD);
          }
          Profile state = probeAccount(sanitized);
@@ -361,11 +328,11 @@ public final class AccountSessionStore {
          Files.deleteIfExists(SESSIONS_FILE);
       } catch (IOException ignored) {
       }
-      // 注意：不删除 DEVICE_KEY——该密钥为本地设备级密钥，酷狗凭证加密共用同一把
+      // 说明：历史版本曾用 yunyy-account.key 存放本地凭证加密密钥，该路径在新版已废弃（密钥统一由 vault/root.secret 派生）。旧文件若存在也不影响功能，无需清理。
    }
 
    private static Profile probeAccount(String authCookie) {
-      if (FeatureSwitch.freeOnly || authCookie.isBlank()) {
+      if (FeatureSwitch.freeOnly || authCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return new Profile(false, "", 0);
       }
       try {
@@ -392,7 +359,7 @@ public final class AccountSessionStore {
          if (FeatureSwitch.freeOnly) {
             throw new VendorException(VendorError.FREE_MODE_ONLY, MusicVendor.NETEASE.label);
          }
-         if (currentCookie.isBlank()) {
+         if (currentCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.NOT_LOGGED_IN, MusicVendor.NETEASE.label);
          }
          try {
@@ -427,7 +394,7 @@ public final class AccountSessionStore {
                   }
                   JsonObject item = value.getAsJsonObject();
                   String folderId = hasText(item, "id") ? item.get("id").getAsString() : "";
-                  if (folderId.isBlank() || !seen.add(folderId)) {
+                  if (folderId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || !seen.add(folderId)) {
                      continue;
                   }
                   result.add(new FolderInfo(
@@ -440,7 +407,7 @@ public final class AccountSessionStore {
                   break;
                }
             }
-            return List.copyOf(result);
+            return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(result));
          } catch (VendorException e) {
             throw e;
          } catch (Exception e) {
@@ -452,7 +419,7 @@ public final class AccountSessionStore {
    public static CompletableFuture<List<SongMeta>> searchSongs(String query, int page) {
       String normalized = query == null ? "" : query.trim();
       return CompletableFuture.supplyAsync(() -> {
-         if (normalized.isBlank()) {
+         if (normalized.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.QUERY_EMPTY);
          }
          if (normalized.length() > 80) {
@@ -460,12 +427,12 @@ public final class AccountSessionStore {
          }
          try {
             URI uri = URI.create("https://music.163.com/api/search/get/web?s="
-                  + URLEncoder.encode(normalized, StandardCharsets.UTF_8)
+                  + com.eecccm.yunyy.core.crypto.SecretCipher.urlEncode(normalized)
                   + "&type=1&offset=" + Math.max(0, page) * 10
                   + "&total=true&limit=10");
             HttpRequest.Builder builder = newRequest(uri.toString());
             String currentCookie = credential;
-            if (!FeatureSwitch.freeOnly && !currentCookie.isBlank()) {
+            if (!FeatureSwitch.freeOnly && !currentCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                builder.header("Cookie", currentCookie);
             }
             HttpResponse<String> response = safeSend(builder.GET().build());
@@ -476,7 +443,7 @@ public final class AccountSessionStore {
             JsonObject result = root.getAsJsonObject("result");
             JsonArray songs = result == null ? null : result.getAsJsonArray("songs");
             if (songs == null || songs.isEmpty()) {
-               return List.of();
+               return java.util.Collections.emptyList();
             }
             List<String> orderedIds = new ArrayList<>();
             List<SongMeta> fallback = new ArrayList<>();
@@ -491,19 +458,19 @@ public final class AccountSessionStore {
                }
             }
             if (orderedIds.isEmpty()) {
-               return List.of();
+               return java.util.Collections.emptyList();
             }
             // 搜索 web 接口的 album 仅含 picId、不含 picUrl，需走歌曲详情接口批量补全封面；
             // 详情补全失败时回退搜索原始结果（封面可能为空，由客户端降级为 DEBUG 提示，不中断搜索）。
             try {
                List<SongMeta> detailed = fetchSongMeta(orderedIds, currentCookie);
                if (!detailed.isEmpty()) {
-                  return List.copyOf(detailed);
+                  return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(detailed));
                }
             } catch (Exception detailErr) {
                TraceLog.debug("网易云搜索详情补全失败，回退搜索原始结果: {}", detailErr.toString());
             }
-            return List.copyOf(fallback);
+            return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(fallback));
          } catch (VendorException e) {
             throw e;
          } catch (Exception e) {
@@ -518,7 +485,7 @@ public final class AccountSessionStore {
          if (FeatureSwitch.freeOnly) {
             throw new VendorException(VendorError.FREE_MODE_ONLY, MusicVendor.NETEASE.label);
          }
-         if (currentCookie.isBlank()) {
+         if (currentCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.NOT_LOGGED_IN, MusicVendor.NETEASE.label);
          }
          if (playlistId == null || !playlistId.matches("[1-9][0-9]{0,18}")) {
@@ -567,7 +534,7 @@ public final class AccountSessionStore {
          List<String> batch = ids.subList(start, Math.min(start + 100, ids.size()));
          String joined = String.join(",", batch);
          URI uri = URI.create("https://music.163.com/api/song/detail/?ids="
-               + URLEncoder.encode("[" + joined + "]", StandardCharsets.UTF_8));
+               + com.eecccm.yunyy.core.crypto.SecretCipher.urlEncode("[" + joined + "]"));
          HttpRequest request = newRequest(uri.toString()).header("Cookie", currentCookie).GET().build();
          HttpResponse<String> response = safeSend(request);
          if (response.statusCode() != 200) {
@@ -594,7 +561,7 @@ public final class AccountSessionStore {
             ordered.add(info);
          }
       }
-      return List.copyOf(ordered);
+      return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(ordered));
    }
 
    private static SongMeta parseSongMeta(JsonObject song) {
@@ -644,7 +611,7 @@ public final class AccountSessionStore {
                   + "&lv=-1&kv=-1&tv=-1");
             HttpRequest.Builder builder = newRequest(uri.toString());
             String currentCookie = credential;
-            if (!FeatureSwitch.freeOnly && !currentCookie.isBlank()) {
+            if (!FeatureSwitch.freeOnly && !currentCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                builder.header("Cookie", currentCookie);
             }
             HttpResponse<String> response = safeSend(builder.GET().build());
@@ -653,7 +620,7 @@ public final class AccountSessionStore {
             }
             JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
             String mainLrc = lyricText(root, "lrc");
-            if (mainLrc.isBlank()) {
+            if (mainLrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                return "";
             }
             // klyric=音译（注音），tlyric=翻译；缺失时对应段留空，不补占位文字。
@@ -680,7 +647,7 @@ public final class AccountSessionStore {
    /** 解析单轨 LRC 为 时间戳(毫秒) → 文本；同一行多个时间戳映射同一文本。 */
    private static Map<Long, String> parseLrcMap(String text) {
       Map<Long, String> result = new LinkedHashMap<>();
-      if (text == null || text.isBlank()) {
+      if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return result;
       }
       for (String row : text.split("\\R")) {
@@ -695,11 +662,17 @@ public final class AccountSessionStore {
             if (fraction == null) {
                millis = 0L;
             } else {
-               millis = switch (fraction.length()) {
-                  case 1 -> Long.parseLong(fraction) * 100L;
-                  case 2 -> Long.parseLong(fraction) * 10L;
-                  default -> Long.parseLong(fraction.substring(0, 3));
-               };
+               switch (fraction.length()) {
+                  case 1:
+                     millis = Long.parseLong(fraction) * 100L;
+                     break;
+                  case 2:
+                     millis = Long.parseLong(fraction) * 10L;
+                     break;
+                  default:
+                     millis = Long.parseLong(fraction.substring(0, 3));
+                     break;
+               }
             }
             times.add((minutes * 60L + seconds) * 1000L + millis);
             lastEnd = matcher.end();
@@ -732,7 +705,7 @@ public final class AccountSessionStore {
          String mainText = main.getOrDefault(time, "");
          String romaText = matchNear(roma, time);
          String transText = matchNear(trans, time);
-         if (mainText.isBlank() && romaText.isBlank() && transText.isBlank()) {
+         if (mainText.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && romaText.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && transText.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          sb.append(formatLyricTime(time))
@@ -772,7 +745,7 @@ public final class AccountSessionStore {
    private static boolean hasText(JsonObject object, String key) {
       return object.has(key) && !object.get(key).isJsonNull()
             && object.get(key).isJsonPrimitive()
-            && !object.get(key).getAsString().isBlank();
+            && !object.get(key).getAsString().codePoints().allMatch(__cp -> Character.isWhitespace(__cp));
    }
 
    private static boolean hasNumber(JsonObject object, String key) {
@@ -823,7 +796,7 @@ public final class AccountSessionStore {
                return SafeHttpClient.wrapString(resp, "");
             }
             String loc = resp.headers().firstValue("Location").orElse(null);
-            if (loc == null || loc.isBlank()) {
+            if (loc == null || loc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                MemoryWipe.wipe(body);
                return SafeHttpClient.wrapString(resp, "");
             }
@@ -907,7 +880,7 @@ public final class AccountSessionStore {
       if (host == null) {
          host = "";
       }
-      if (path == null || path.isBlank()) {
+      if (path == null || path.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          path = "/";
       }
       return host + path;
@@ -929,7 +902,7 @@ public final class AccountSessionStore {
    private static String hex(byte[] bytes) {
       StringBuilder result = new StringBuilder(bytes.length * 2);
       for (byte value : bytes) {
-         result.append("%02X".formatted(value & 0xFF));
+         result.append(String.format("%02X", value & 0xFF));
       }
       return result.toString();
    }
@@ -947,14 +920,14 @@ public final class AccountSessionStore {
    /** 只保留网易云登录需要的 Cookie 字段（白名单过滤）。 */
    private static String filterAllowed(String raw) {
       String normalized = CookieCredential.normalize(raw);
-      Set<String> allowed = Set.of("MUSIC_U", "MUSIC_A", "__csrf", "NMTID", "__remember_me");
+      Set<String> allowed = java.util.Collections.unmodifiableSet(new java.util.HashSet<String>(java.util.Arrays.asList("MUSIC_U", "MUSIC_A", "__csrf", "NMTID", "__remember_me")));
       Properties values = new Properties();
       for (String part : normalized.split(";")) {
          int eq = part.indexOf('=');
          if (eq > 0) {
             String name = part.substring(0, eq).trim();
             String value = part.substring(eq + 1).trim();
-            if (allowed.contains(name) && !value.isBlank()) {
+            if (allowed.contains(name) && !value.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                values.setProperty(name, value);
             }
          }
@@ -967,18 +940,27 @@ public final class AccountSessionStore {
    private static void persist() throws IOException {
       Files.createDirectories(SESSIONS_FILE.getParent());
       Properties p = new Properties();
-      String encrypted = encryptCredential(credential);
-      if (!encrypted.isBlank()) {
-         p.setProperty("cookieEnc", encrypted);
-      } else if (!credential.isBlank()) {
-         // 密钥缺失时 encryptCredential 返回空串，凭证会被静默丢弃、重启后登录态凭空消失。
-         // 显式留痕，便于把"重启掉登录"定位到密钥问题而不是平台问题。
-         TraceLog.warn("本地加密密钥缺失，网易云登录凭证不会写入磁盘（重启后需重新登录）");
+      if (Files.isRegularFile(SESSIONS_FILE)) {
+         try (BufferedReader rd = Files.newBufferedReader(SESSIONS_FILE, StandardCharsets.UTF_8)) {
+            p.load(rd);   // 保留 FAILED_FIELDS 的磁盘原值，避免解密失败被覆盖（W9）
+         } catch (Exception ignored) {
+         }
+      }
+      if (!FAILED_FIELDS.contains("cookieEnc")) {
+         String encrypted = encryptCredential(credential);
+         if (!encrypted.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
+            p.setProperty("cookieEnc", encrypted);
+         } else if (!credential.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
+            TraceLog.warn("保险箱不可用，网易云登录凭证不会写入磁盘（重启后需重新登录）");
+         }
       }
       p.setProperty("nickname", displayName);
-      try (BufferedWriter writer = Files.newBufferedWriter(SESSIONS_FILE, StandardCharsets.UTF_8)) {
-         p.store(writer, "yunyy netease session - encrypted with local key, keep private");
+      p.remove("cookie");   // 明文键迁移后移除（失败字段的 Enc 已由 p.load 保留）
+      java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+      try (java.io.OutputStreamWriter writer = new java.io.OutputStreamWriter(bos, StandardCharsets.UTF_8)) {
+         p.store(writer, "yunyy netease session - encrypted with vault, keep private");
       }
+      VaultHub.atomicWrite(SESSIONS_FILE, bos.toByteArray());
       hardenSessionFile();
    }
 
@@ -989,21 +971,226 @@ public final class AccountSessionStore {
    }
 
    /** 账号探测结果（引擎内部使用；对外由网关转 {@code AccountProfile}）。 */
-   public record Profile(boolean active, String nickname, int vipType) {
+   public static final class Profile {
+      private final boolean active;
+      private final String nickname;
+      private final int vipType;
+
+      public Profile(boolean active, String nickname, int vipType) {
+         this.active = active;
+         this.nickname = nickname;
+         this.vipType = vipType;
+      }
+
+      public boolean active() {
+         return active;
+      }
+      public String nickname() {
+         return nickname;
+      }
+      public int vipType() {
+         return vipType;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Profile that = (Profile) other;
+         return active == that.active && java.util.Objects.equals(nickname, that.nickname) && vipType == that.vipType;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(active, nickname, vipType);
+      }
+
+      @Override
+      public String toString() {
+         return "Profile(" + "active=" + active + ", " + "nickname=" + nickname + ", " + "vipType=" + vipType + ")";
+      }
    }
 
-   private record CachedStream(String url, long resolvedAtMillis) {
+   private static final class CachedStream {
+      private final String url;
+      private final long resolvedAtMillis;
+
+      public CachedStream(String url, long resolvedAtMillis) {
+         this.url = url;
+         this.resolvedAtMillis = resolvedAtMillis;
+      }
+
+      public String url() {
+         return url;
+      }
+      public long resolvedAtMillis() {
+         return resolvedAtMillis;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         CachedStream that = (CachedStream) other;
+         return java.util.Objects.equals(url, that.url) && resolvedAtMillis == that.resolvedAtMillis;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(url, resolvedAtMillis);
+      }
+
+      @Override
+      public String toString() {
+         return "CachedStream(" + "url=" + url + ", " + "resolvedAtMillis=" + resolvedAtMillis + ")";
+      }
    }
 
    /** 歌单概要（引擎内部）。 */
-   public record FolderInfo(String id, String name, int trackCount) {
+   public static final class FolderInfo {
+      private final String id;
+      private final String name;
+      private final int trackCount;
+
+      public FolderInfo(String id, String name, int trackCount) {
+         this.id = id;
+         this.name = name;
+         this.trackCount = trackCount;
+      }
+
+      public String id() {
+         return id;
+      }
+      public String name() {
+         return name;
+      }
+      public int trackCount() {
+         return trackCount;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         FolderInfo that = (FolderInfo) other;
+         return java.util.Objects.equals(id, that.id) && java.util.Objects.equals(name, that.name) && trackCount == that.trackCount;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(id, name, trackCount);
+      }
+
+      @Override
+      public String toString() {
+         return "FolderInfo(" + "id=" + id + ", " + "name=" + name + ", " + "trackCount=" + trackCount + ")";
+      }
    }
 
    /** 歌单内容（引擎内部）。 */
-   public record Contents(String name, List<SongMeta> tracks) {
+   public static final class Contents {
+      private final String name;
+      private final List<SongMeta> tracks;
+
+      public Contents(String name, List<SongMeta> tracks) {
+         this.name = name;
+         this.tracks = tracks;
+      }
+
+      public String name() {
+         return name;
+      }
+      public List<SongMeta> tracks() {
+         return tracks;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Contents that = (Contents) other;
+         return java.util.Objects.equals(name, that.name) && java.util.Objects.equals(tracks, that.tracks);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(name, tracks);
+      }
+
+      @Override
+      public String toString() {
+         return "Contents(" + "name=" + name + ", " + "tracks=" + tracks + ")";
+      }
    }
 
    /** 歌曲元数据（引擎内部）。 */
-   public record SongMeta(String id, String title, String artist, long duration, String coverUrl) {
+   public static final class SongMeta {
+      private final String id;
+      private final String title;
+      private final String artist;
+      private final long duration;
+      private final String coverUrl;
+
+      public SongMeta(String id, String title, String artist, long duration, String coverUrl) {
+         this.id = id;
+         this.title = title;
+         this.artist = artist;
+         this.duration = duration;
+         this.coverUrl = coverUrl;
+      }
+
+      public String id() {
+         return id;
+      }
+      public String title() {
+         return title;
+      }
+      public String artist() {
+         return artist;
+      }
+      public long duration() {
+         return duration;
+      }
+      public String coverUrl() {
+         return coverUrl;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         SongMeta that = (SongMeta) other;
+         return java.util.Objects.equals(id, that.id) && java.util.Objects.equals(title, that.title) && java.util.Objects.equals(artist, that.artist) && duration == that.duration && java.util.Objects.equals(coverUrl, that.coverUrl);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(id, title, artist, duration, coverUrl);
+      }
+
+      @Override
+      public String toString() {
+         return "SongMeta(" + "id=" + id + ", " + "title=" + title + ", " + "artist=" + artist + ", " + "duration=" + duration + ", " + "coverUrl=" + coverUrl + ")";
+      }
    }
 }

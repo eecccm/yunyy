@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -74,20 +75,27 @@ public final class CookiePasteScreen extends ScrollFrame {
       String provider = VendorRegistry.activeVendor().tag;
       this.cookieField = new EditBox(this.font, x, y, panelWidth, 20, Component.translatable("yunyy.cookie.field"));
       this.cookieField.setMaxLength(8192);
-      String hint = switch (provider) {
-         case "kugou" -> Component.translatable("yunyy.cookie.hint_kugou").getString();
-         case "qq" -> Component.translatable("yunyy.cookie.hint_qq").getString();
-         default -> Component.translatable("yunyy.cookie.hint_netease").getString();
-      };
+      String hint;
+      switch (provider) {
+         case "kugou":
+            hint = Component.translatable("yunyy.cookie.hint_kugou").getString();
+            break;
+         case "qq":
+            hint = Component.translatable("yunyy.cookie.hint_qq").getString();
+            break;
+         default:
+            hint = Component.translatable("yunyy.cookie.hint_netease").getString();
+            break;
+      }
       this.cookieField.setHint(Component.literal(hint));
-      this.cookieField.addFormatter((text, offset) -> FormattedCharSequence.forward("•".repeat(text.length()), Style.EMPTY));
+      this.cookieField.addFormatter((text, offset) -> FormattedCharSequence.forward(com.eecccm.yunyy.core.util.Texts.repeat("•", text.length()), Style.EMPTY));
       this.addRenderableWidget(this.cookieField);
       int bw = (panelWidth - 12) / 3;
       this.addRenderableWidget(Button.builder(Component.translatable("yunyy.cookie.paste"), button -> {
          String clipboard = this.minecraft.keyboardHandler.getClipboard();
          this.cookieField.setValue(clipboard == null ? "" : clipboard.trim());
-         this.status = this.cookieField.getValue().isBlank() ? Component.translatable("yunyy.device.clipboard_empty").getString() : Component.translatable("yunyy.cookie.pasted").getString();
-         this.statusColor = this.cookieField.getValue().isBlank() ? -34953 : -5592406;
+         this.status = this.cookieField.getValue().codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? Component.translatable("yunyy.device.clipboard_empty").getString() : Component.translatable("yunyy.cookie.pasted").getString();
+         this.statusColor = this.cookieField.getValue().codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? -34953 : -5592406;
       }).bounds(x, y + 30, bw, 20).build());
       this.importButton = this.addRenderableWidget(
          Button.builder(Component.translatable("yunyy.cookie.save_verify"), button -> this.importCookie()).bounds(x + bw + 6, y + 30, bw, 20).build()
@@ -99,7 +107,7 @@ public final class CookiePasteScreen extends ScrollFrame {
    private void importCookie() {
       if (!this.importing) {
          String value = this.cookieField.getValue();
-         if (value.isBlank()) {
+         if (value.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             this.status = Component.translatable("yunyy.cookie.empty_first").getString();
             this.statusColor = -34953;
          } else {

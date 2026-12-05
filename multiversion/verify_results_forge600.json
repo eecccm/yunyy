@@ -1,0 +1,83 @@
+[
+  {
+    "name": "e10-forge",
+    "gradle": "9.8.2",
+    "jdk": 25,
+    "ok": false,
+    "rc": 1,
+    "seconds": 10.0,
+    "reason": "A problem occurred configuring root project 'yunyy-mv-e10-forge'. > Process 'command 'C:\\Program Files\\Microsoft\\jdk-25.0.4.7-hotspot\\bin\\java.exe'' finished with non-zero exit value 1"
+  },
+  {
+    "name": "e2-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": false,
+    "rc": "TIMEOUT",
+    "seconds": 600.4,
+    "reason": "CMD: cmd /c C:\\Users\\Administrator\\Desktop\\cloudmusic-sync-1.2\\work\\tools\\dist\\gradle-4.10.3\\bin\\gradle.bat --no-daemon tasks JDK: C:\\Program Files\\Eclipse Adoptium\\jdk-8.0.504.1-hotspot GRADLE: 4.10.3 [VERIFIER] TIMEOUT after 600s; process tree killed via taskkill /F /T"
+  },
+  {
+    "name": "e3-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": true,
+    "rc": 0,
+    "seconds": 80.4,
+    "reason": ""
+  },
+  {
+    "name": "e4-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": true,
+    "rc": 0,
+    "seconds": 82.8,
+    "reason": ""
+  },
+  {
+    "name": "e5-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": true,
+    "rc": 0,
+    "seconds": 52.5,
+    "reason": ""
+  },
+  {
+    "name": "e6-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": true,
+    "rc": 0,
+    "seconds": 20.2,
+    "reason": ""
+  },
+  {
+    "name": "e7-forge",
+    "gradle": "8.10.2",
+    "jdk": 17,
+    "ok": true,
+    "rc": 0,
+    "seconds": 154.1,
+    "reason": ""
+  },
+  {
+    "name": "e8-forge",
+    "gradle": "9.8.2",
+    "jdk": 21,
+    "ok": false,
+    "rc": 1,
+    "seconds": 23.4,
+    "reason": "A problem occurred configuring root project 'yunyy-mv-e8-forge'. > Process 'command 'C:\\Users\\Administrator\\Desktop\\cloudmusic-sync-1.2\\work\\.gradlehome\\jdks\\eclipse_adoptium-25-amd64-windows.2\\bin\\java.exe'' finished with non-zero exit value 1"
+  },
+  {
+    "name": "e9-forge",
+    "gradle": "9.8.2",
+    "jdk": 21,
+    "ok": false,
+    "rc": 1,
+    "seconds": 22.1,
+    "reason": "A problem occurred configuring root project 'yunyy-mv-e9-forge'. > Process 'command 'C:\\Users\\Administrator\\Desktop\\cloudmusic-sync-1.2\\work\\.gradlehome\\jdks\\eclipse_adoptium-25-amd64-windows.2\\bin\\java.exe'' finished with non-zero exit value 1"
+  }
+]

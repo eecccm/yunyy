@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,15 +27,46 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record PlaylistOpenPacket(String provider) implements CustomPacketPayload {
+public final class PlaylistOpenPacket implements CustomPacketPayload {
+   private final String provider;
+
+   public PlaylistOpenPacket(String provider) {
+      this.provider = provider == null ? "netease" : provider;
+   
+   }
+
+   public String provider() {
+      return provider;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlaylistOpenPacket that = (PlaylistOpenPacket) other;
+      return java.util.Objects.equals(provider, that.provider);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(provider);
+   }
+
+   @Override
+   public String toString() {
+      return "PlaylistOpenPacket(" + "provider=" + provider + ")";
+   }
+
    public static final Type<PlaylistOpenPacket> TYPE = new Type<>(PacketIds.id("playlist_open"));
    public static final StreamCodec<RegistryFriendlyByteBuf, PlaylistOpenPacket> CODEC = StreamCodec.composite(
       ByteBufCodecs.stringUtf8(32), PlaylistOpenPacket::provider, PlaylistOpenPacket::new
    );
 
-   public PlaylistOpenPacket(String provider) {
-      this.provider = provider == null ? "netease" : provider;
-   }
+
 
    public PlaylistOpenPacket() {
       this("netease");

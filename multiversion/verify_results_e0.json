@@ -1,0 +1,65 @@
+[
+  {
+    "name": "e0a-legacyfabric",
+    "gradle": "9.7.0",
+    "jdk": 21,
+    "ok": true,
+    "rc": 0,
+    "seconds": 19.7,
+    "reason": ""
+  },
+  {
+    "name": "e0a-forge",
+    "gradle": "2.14.1",
+    "jdk": 8,
+    "ok": true,
+    "rc": 0,
+    "seconds": 12.9,
+    "reason": ""
+  },
+  {
+    "name": "e0b-legacyfabric",
+    "gradle": "9.7.0",
+    "jdk": 21,
+    "ok": true,
+    "rc": 0,
+    "seconds": 32.7,
+    "reason": ""
+  },
+  {
+    "name": "e0b-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": true,
+    "rc": 0,
+    "seconds": 9.7,
+    "reason": ""
+  },
+  {
+    "name": "e0c-legacyfabric",
+    "gradle": "9.7.0",
+    "jdk": 21,
+    "ok": true,
+    "rc": 0,
+    "seconds": 14.6,
+    "reason": ""
+  },
+  {
+    "name": "e0c-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": true,
+    "rc": 0,
+    "seconds": 8.7,
+    "reason": ""
+  },
+  {
+    "name": "e0d-forge",
+    "gradle": "4.10.3",
+    "jdk": 8,
+    "ok": true,
+    "rc": 0,
+    "seconds": 11.2,
+    "reason": ""
+  }
+]

@@ -26,5 +26,46 @@ package com.eecccm.yunyy.core.model;
  * @param folderName 歌单名称
  * @param songCount  歌单歌曲数（平台侧统计）
  */
-public record PlaylistFolder(String folderId, String folderName, int songCount) {
+public final class PlaylistFolder {
+   private final String folderId;
+   private final String folderName;
+   private final int songCount;
+
+   public PlaylistFolder(String folderId, String folderName, int songCount) {
+      this.folderId = folderId;
+      this.folderName = folderName;
+      this.songCount = songCount;
+   }
+
+   public String folderId() {
+      return folderId;
+   }
+   public String folderName() {
+      return folderName;
+   }
+   public int songCount() {
+      return songCount;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlaylistFolder that = (PlaylistFolder) other;
+      return java.util.Objects.equals(folderId, that.folderId) && java.util.Objects.equals(folderName, that.folderName) && songCount == that.songCount;
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(folderId, folderName, songCount);
+   }
+
+   @Override
+   public String toString() {
+      return "PlaylistFolder(" + "folderId=" + folderId + ", " + "folderName=" + folderName + ", " + "songCount=" + songCount + ")";
+   }
 }

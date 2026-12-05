@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.core.lyrics;
@@ -49,12 +50,48 @@ public final class LyricTimeline {
    private static final long CACHE_TTL_MILLIS = Duration.ofHours(12L).toMillis();
    private static final int CACHE_CAPACITY = 128;
 
-   private record CachedLyrics(List<Verse> lines, long loadedAtMillis) {
+   private static final class CachedLyrics {
+      private final List<Verse> lines;
+      private final long loadedAtMillis;
+
+      public CachedLyrics(List<Verse> lines, long loadedAtMillis) {
+         this.lines = lines;
+         this.loadedAtMillis = loadedAtMillis;
+      }
+
+      public List<Verse> lines() {
+         return lines;
+      }
+      public long loadedAtMillis() {
+         return loadedAtMillis;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         CachedLyrics that = (CachedLyrics) other;
+         return java.util.Objects.equals(lines, that.lines) && loadedAtMillis == that.loadedAtMillis;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(lines, loadedAtMillis);
+      }
+
+      @Override
+      public String toString() {
+         return "CachedLyrics(" + "lines=" + lines + ", " + "loadedAtMillis=" + loadedAtMillis + ")";
+      }
    }
 
    private static final Map<String, CachedLyrics> cache = new ConcurrentHashMap<>();
    private static volatile String loadingKey = "";
-   private static volatile List<Verse> currentLines = List.of();
+   private static volatile List<Verse> currentLines = java.util.Collections.emptyList();
 
    private LyricTimeline() {
    }
@@ -63,7 +100,7 @@ public final class LyricTimeline {
    public static void loadFor(String providerTag, String songId) {
       wipe();
       String key = (providerTag == null ? MusicVendor.NETEASE.tag : providerTag) + ":" + songId;
-      if (songId == null || songId.isBlank()) {
+      if (songId == null || songId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return;
       }
       loadingKey = key;
@@ -82,7 +119,7 @@ public final class LyricTimeline {
                }
                if (error != null) {
                   TraceLog.warn("读取歌词失败：{}", key, error);
-                  currentLines = List.of();
+                  currentLines = java.util.Collections.emptyList();
                   return;
                }
                if (loaded != null && !loaded.isEmpty()) {
@@ -91,14 +128,14 @@ public final class LyricTimeline {
                   }
                   cache.put(key, new CachedLyrics(loaded, System.currentTimeMillis()));
                }
-               currentLines = loaded == null ? List.of() : loaded;
+               currentLines = loaded == null ? java.util.Collections.emptyList() : loaded;
             });
    }
 
    /** 清空当前歌词与加载标记。 */
    public static void wipe() {
       loadingKey = "";
-      currentLines = List.of();
+      currentLines = java.util.Collections.emptyList();
    }
 
    /** 整首歌词是否完全没有音译段（仅 3 段格式含独立音译段，且首段为空才算无）。 */
@@ -109,11 +146,11 @@ public final class LyricTimeline {
       }
       for (Verse v : snapshot) {
          String text = v.text();
-         if (text == null || text.isBlank()) {
+         if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          String[] segs = text.split("\u0001", -1);
-         if (segs.length >= 3 && !segs[0].trim().isBlank()) {
+         if (segs.length >= 3 && !segs[0].trim().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return false;
          }
       }
@@ -128,11 +165,11 @@ public final class LyricTimeline {
       }
       for (Verse v : snapshot) {
          String text = v.text();
-         if (text == null || text.isBlank()) {
+         if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             continue;
          }
          String[] segs = text.split("\u0001", -1);
-         if (segs.length > 1 && !segs[segs.length - 1].trim().isBlank()) {
+         if (segs.length > 1 && !segs[segs.length - 1].trim().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return false;
          }
       }
@@ -165,7 +202,7 @@ public final class LyricTimeline {
    private static List<Verse> fetchRemote(String providerTag, String songId) {
       try {
          String lrc = VendorRegistry.fetchLyrics(MusicVendor.byTag(providerTag), songId).join();
-         if (lrc == null || lrc.isBlank()) {
+         if (lrc == null || lrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new IllegalStateException("无歌词");
          }
          return assemble(lrc);
@@ -180,18 +217,18 @@ public final class LyricTimeline {
       List<Verse> result = new ArrayList<>();
       for (Map.Entry<Long, String> entry : main.entrySet()) {
          String text = sanitize(entry.getValue());
-         if (!text.isBlank()) {
+         if (!text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             result.add(new Verse(entry.getKey(), text));
          }
       }
       result.sort(Comparator.comparingLong(Verse::atMs));
-      return List.copyOf(result);
+      return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(result));
    }
 
    /** 解析 LRC 文本行为时间→歌词映射；同一行多个时间戳映射到同一文本。 */
    private static Map<Long, String> parseTimedRows(String lrc) {
       Map<Long, String> result = new LinkedHashMap<>();
-      if (lrc == null || lrc.isBlank()) {
+      if (lrc == null || lrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return result;
       }
       for (String row : lrc.split("\\R")) {
@@ -206,11 +243,17 @@ public final class LyricTimeline {
             if (fraction == null) {
                millis = 0L;
             } else {
-               millis = switch (fraction.length()) {
-                  case 1 -> Long.parseLong(fraction) * 100L;
-                  case 2 -> Long.parseLong(fraction) * 10L;
-                  default -> Long.parseLong(fraction.substring(0, 3));
-               };
+               switch (fraction.length()) {
+                  case 1:
+                     millis = Long.parseLong(fraction) * 100L;
+                     break;
+                  case 2:
+                     millis = Long.parseLong(fraction) * 10L;
+                     break;
+                  default:
+                     millis = Long.parseLong(fraction.substring(0, 3));
+                     break;
+               }
             }
             times.add((minutes * 60L + seconds) * 1000L + millis);
             lastEnd = matcher.end();
@@ -246,10 +289,87 @@ public final class LyricTimeline {
    }
 
    /** 歌词行：时间戳 + 段文本。 */
-   private record Verse(long atMs, String text) {
+   private static final class Verse {
+      private final long atMs;
+      private final String text;
+
+      public Verse(long atMs, String text) {
+         this.atMs = atMs;
+         this.text = text;
+      }
+
+      public long atMs() {
+         return atMs;
+      }
+      public String text() {
+         return text;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Verse that = (Verse) other;
+         return atMs == that.atMs && java.util.Objects.equals(text, that.text);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(atMs, text);
+      }
+
+      @Override
+      public String toString() {
+         return "Verse(" + "atMs=" + atMs + ", " + "text=" + text + ")";
+      }
    }
 
    /** 播放窗口：上一行 / 当前行 / 下一行。 */
-   public record Viewport(String previous, String current, String next) {
+   public static final class Viewport {
+      private final String previous;
+      private final String current;
+      private final String next;
+
+      public Viewport(String previous, String current, String next) {
+         this.previous = previous;
+         this.current = current;
+         this.next = next;
+      }
+
+      public String previous() {
+         return previous;
+      }
+      public String current() {
+         return current;
+      }
+      public String next() {
+         return next;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         Viewport that = (Viewport) other;
+         return java.util.Objects.equals(previous, that.previous) && java.util.Objects.equals(current, that.current) && java.util.Objects.equals(next, that.next);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(previous, current, next);
+      }
+
+      @Override
+      public String toString() {
+         return "Viewport(" + "previous=" + previous + ", " + "current=" + current + ", " + "next=" + next + ")";
+      }
    }
 }

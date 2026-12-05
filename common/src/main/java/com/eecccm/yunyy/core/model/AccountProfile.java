@@ -34,10 +34,14 @@ import com.eecccm.yunyy.core.error.VendorError;
  * @param errorCode 失败错误码；成功态为 null
  * @param errorArgs 错误码结构化参数；成功态为空数组
  */
-public record AccountProfile(boolean active, String nickname, String note,
-                             VendorError errorCode, Object[] errorArgs) {
+public final class AccountProfile {
+   private final boolean active;
+   private final String nickname;
+   private final String note;
+   private final VendorError errorCode;
+   private final Object[] errorArgs;
 
-   public AccountProfile {
+   public AccountProfile(boolean active, String nickname, String note, VendorError errorCode, Object[] errorArgs) {
       if (nickname == null) {
          nickname = "";
       }
@@ -47,7 +51,54 @@ public record AccountProfile(boolean active, String nickname, String note,
       if (errorArgs == null) {
          errorArgs = new Object[0];
       }
+   
+      this.active = active;
+      this.nickname = nickname;
+      this.note = note;
+      this.errorCode = errorCode;
+      this.errorArgs = errorArgs;
    }
+
+   public boolean active() {
+      return active;
+   }
+   public String nickname() {
+      return nickname;
+   }
+   public String note() {
+      return note;
+   }
+   public VendorError errorCode() {
+      return errorCode;
+   }
+   public Object[] errorArgs() {
+      return errorArgs;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      AccountProfile that = (AccountProfile) other;
+      return active == that.active && java.util.Objects.equals(nickname, that.nickname) && java.util.Objects.equals(note, that.note) && java.util.Objects.equals(errorCode, that.errorCode) && java.util.Objects.equals(errorArgs, that.errorArgs);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(active, nickname, note, errorCode, errorArgs);
+   }
+
+   @Override
+   public String toString() {
+      return "AccountProfile(" + "active=" + active + ", " + "nickname=" + nickname + ", " + "note=" + note + ", " + "errorCode=" + errorCode + ", " + "errorArgs=" + errorArgs + ")";
+   }
+
+
+
 
    /** 成功档案：昵称 + VIP 附加文本。 */
    public static AccountProfile ok(String nickname, String note) {

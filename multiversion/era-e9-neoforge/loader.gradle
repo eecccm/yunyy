@@ -1,0 +1,38 @@
+// yunyy e9 / neoforge  (由 gen_eras.py 生成)
+// 覆盖的 MC 版本见 gradle.properties 的 targets 项。
+
+
+// 按 mcVersion 查逐版本参数表；-P 显式传入优先。
+def mc = project.findProperty('mcVersion')
+def mcKey = mc.toString().replace('.', '_')
+def lv = project.findProperty('loaderVersion')
+if (lv == null) { lv = project.findProperty("mcv_${mcKey}_loaderVersion") }
+def yb = project.findProperty('yarnBuild')
+if (yb == null) { yb = project.findProperty("mcv_${mcKey}_yarnBuild") }
+def nf = project.findProperty('neoforgeVersion')
+if (nf == null) { nf = project.findProperty("mcv_${mcKey}_neoforgeVersion") }
+def snap = project.findProperty('forgeSnapshot')
+if (snap == null) { snap = project.findProperty("mcv_${mcKey}_forgeSnapshot") }
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+neoForge {
+    version = nf.toString()
+    mods {
+        yunyy { sourceSet sourceSets.main }
+    }
+}
+
+
+// 共享源码：core 恒定 Java 8，被每个 (代,加载器) 工程直接引用（配置阶段不编译）。
+sourceSets {
+    main {
+        java {
+            srcDir rootProject.ext.sharedCoreSrc
+            srcDir rootProject.ext.sharedApiSrc
+            srcDir 'src/era/java'
+        }
+        resources {
+            srcDir rootProject.ext.sharedCoreRes
+        }
+    }
+}

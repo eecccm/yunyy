@@ -1,0 +1,20 @@
+// 根构建：只做聚合与公共配置，不产出任何 jar。
+//
+// 说明：本文件**不包含** Minecraft / 加载器相关逻辑。每个 era-e*/ 目录有
+// 自己的 settings.gradle 与 build.gradle，因为各代所需的 ForgeGradle /
+// Loom / ModDevGradle 版本互斥（见 multiversion/README.md 第一节）。
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'com.eecccm.yunyy'
+    version = '1.0.0'
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    repositories {
+        mavenCentral()
+    }
+}

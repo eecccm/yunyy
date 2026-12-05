@@ -1,0 +1,1098 @@
+{
+ "meta": {
+  "title": "yunyy 多版本构建权威配置矩阵",
+  "generated": "2026-11-14",
+  "method": "每个字段均来自可复核的权威源实测，不含凭印象填写的版本号",
+  "fabricLoader": "0.20.1",
+  "fabricLoaderRationale": "fabric-example-mod 全部 44 个分支统一使用 0.20.1；fabric-loader 与 MC 版本无关；所有已 PASS 探针均用该版本",
+  "neoforgeRepo": "https://maven.cleanroommc.com/",
+  "neoforgeRepoRationale": "maven.neoforged.net 本机不可达（DNS 污染/TCP 超时），cleanroommc 镜像的 neoforge 工件 pom 与 moddev-gradle pom 均实测 200",
+  "sources": [
+   "fabric-example-mod 44 分支 build.gradle / gradle.properties / wrapper（raw.githubusercontent.com）",
+   "Forge MDK 16 份（1.12.2–1.21.11）+ 26.x 5 份（maven.minecraftforge.net ...-mdk.zip）",
+   "ForgeGradle / fabric-loom / legacy-looming / moddev-gradle 的 maven-metadata.xml",
+   "NeoForge MDK 分支 gradle.properties + cleanroommc 的 neoforge maven-metadata.xml（1859 版本）",
+   "launchermeta.mojang.com version_manifest_v2 + 52 份逐版本 json（downloads / javaVersion）",
+   "promotions_slim.json（Forge 逐 MC 版本，含 26.x）",
+   "本机探针：fabric 长 id 三路线 / Yarn·official 全组合 / FG6·FG7 官方 MDK / NeoForge moddev+cleanroommc"
+  ],
+  "probes_pass": [
+   "p26  = net.fabricmc.fabric-loom 1.19-SNAPSHOT + 26.1 + 无 mappings（67.7s）",
+   "p26s = net.fabricmc.fabric-loom 1.19.4 + 26.1 + 无 mappings（30.3s）",
+   "p21r = net.fabricmc.fabric-loom-remap 1.19-SNAPSHOT + 1.21.11 + official（112.5s）",
+   "remap_official_12111 / remap_official_115 / short_official_12111（1.19.4 稳定版）",
+   "yarn 1.14.4+build.18 / 1.14.3+build.13（Yarn，PASS）",
+   "nf21 = 21.1.266/JDK21、nf26 = 26.1.2.126/JDK25（moddev 2.0.148 + cleanroommc）"
+  ],
+  "hard_facts": [
+   "fabric-loom 稳定版 0.13 之后直接是 1.x；0.14/0.15/0.16/0.17/0.18/0.19 不存在（旧 gen_eras.py 的 0.16.14 系凭印象编造）",
+   "Loom 1.19.4 要求 Gradle >= 9.8.0（探针报错原文）",
+   "26.x 既无 Yarn（meta 空数组）也无 client_mappings（version json downloads 仅 client/server）",
+   "26.x 必须用长 id net.fabricmc.fabric-loom 且省略 mappings 行；短 id / -remap 且无 mappings 会报 Configuration mappings has no dependencies",
+   "FG2 专用 minecraft{version=...;runDir=...;mappings=...}；FG3+ 用 dependencies{minecraft \"<坐标>\"} 或 implementation minecraft.dependency(...) + minecraft{mappings channel:...,version:...}",
+   "FG5 拒绝 Gradle 8+，FG6 拒绝 Gradle 9+，FG7 用于 Gradle 9.x",
+   "maven.neoforged.net 本机不可达；cleanroommc 可达",
+   "targets.json 的 neoforge loaderVersion 是 >=20.2 等范围占位符，非真实版本；真实版本见 mc[].neoforge",
+   "1.12.2 Forge 必须钉死 14.23.5.2847（-userdev.jar 只到 2847）",
+   "1.14/1.14.1/1.14.2 的 Yarn 在 Loom 1.19.4 上报 duplicate class target name mappings detected（旧 Yarn 数据含重复类名），非配置错误",
+   "FG3 在 Gradle 4.10.3/JDK8 下配置阶段卡死（日志全空）；FG6/FG7 官方 MDK 在本机因 Mavenizer 处理超时 / 需从 GitHub 下载 JDK8（HTTP connect timed out）而失败——均为本机环境限制"
+  ],
+  "known_limitations": [
+   "【Yarn 数据】e2-fabric 默认目标取 1.14.4（Yarn build.18 与 official 均 PASS）；1.14/1.14.1/1.14.2 显式构建会因旧 Yarn 重复类名失败，属上游数据问题",
+   "【Forge 代内分歧】官方 MDK 的 FG 版本按 MC 逐版变化（1.15.2→FG3 / 1.16.5→FG6 / 1.17.1→FG5 / 1.18.2+→FG6 / 1.20.6+→FG7）；一个 (代,加载器) 工程只能锁一套工具链，本矩阵按该代代表性 MDK 锁定，e3/e4 代内早期 MC 若需各工具链须再拆子工程（后续工作）",
+   "【Forge 环境】本机的 gradle tasks 对 FG3/FG6/FG7 无法全绿（网络/Mavenizer 限制），配置本身取自官方 MDK 原文",
+   "【NeoForge 插件代际】官方 MDK 对 1.20.2–1.20.4 用 net.neoforged.gradle.userdev（NeoGradle），1.21+ 用 net.neoforged.moddev；因 NeoGradle 依赖不可达的 maven.neoforged.net，骨架统一用已验证的 moddev 2.0.148，e7 为骨架级简化，待后续细化",
+   "【NeoForge 空家族】20.3 / 20.5 / 21.2 / 21.6 / 21.7 / 21.9 在 maven 元数据无对应工件；生成时用该代首个可用真实版本兜底并在 gradle.properties 标注",
+   "【26.x Forge 版本】targets.json 用 -recommended（64.1.5/65.1.5/66.1.0），官方 MDK 用 -latest（64.1.6/65.1.6/66.1.8）；两者均为 Forge 官方发布，骨架沿用 targets.json 不擅自改数据"
+  ],
+  "baseline": "1.7.2",
+  "targetScope": ">=1.7 正式版(1.7.2..26.3) 共 84 个；1.7/1.7.1 仅 snapshot 不在集合内",
+  "e0ForgeNote": "旧世代 Forge 按 ForgeGradle 能力分代（maven + 探针实测）：e0a=FG1.2.3/Gradle2.14.1(1.7.x+1.8.0-1.8.8)；e0b=FG2.1.6(1.8.9)；e0c=FG2.2.5(1.9-1.11.2)；e0d=FG2.3.10(1.12-1.12.2)。各 defaultMc 均为配置阶段 gradle tasks 实测 PASS 的版本。",
+  "runJdkNote": "e8/e9-forge runJdk 21->25：本机 work 树根 Low 完整性标签使 Gradle toolchain 自动 provision 的 JDK 派生 Low 令牌 AT 子进程写不了 zipfs；用 Program Files JDK25(正常完整性)作 Gradle JVM 可绕过。targetJdk 仍 21，编译目标不变。"
+ },
+ "gradle": {
+  "4.10.3": "tools/dist/gradle-4.10.3/bin/gradle.bat",
+  "8.10.2": "tools/dist/gradle-8.10.2/bin/gradle.bat",
+  "9.7.0": "tools/gradle-9.7.0/bin/gradle.bat",
+  "9.8.2": "tools/dist/gradle-9.8.2/bin/gradle.bat",
+  "2.14.1": "tools/dist/gradle-2.14.1/bin/gradle.bat"
+ },
+ "jdk": {
+  "8": "C:\\Program Files\\Eclipse Adoptium\\jdk-8.0.504.1-hotspot",
+  "17": "C:\\Program Files\\Java\\jdk-17",
+  "21": "C:\\Program Files\\Java\\jdk-21.0.12.1",
+  "25": "C:\\Program Files\\Microsoft\\jdk-25.0.4.7-hotspot"
+ },
+ "projects": {
+  "e1-legacyfabric": {
+   "gradle": "9.7.0",
+   "runJdk": 21,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "legacy-looming",
+    "version": "1.16.1"
+   },
+   "kind": "legacyfabric"
+  },
+  "e2-legacyfabric": {
+   "gradle": "9.7.0",
+   "runJdk": 21,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "legacy-looming",
+    "version": "1.16.1"
+   },
+   "kind": "legacyfabric"
+  },
+  "e2-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "yarn",
+    "defaultMc": "1.14.4",
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e3-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e4-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 16,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e5-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 17,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e6-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 17,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e7-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 17,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e8-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e9-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom-remap",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "official",
+    "defaultMc": null,
+    "loaderDep": "modImplementation"
+   }
+  },
+  "e10-fabric": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 25,
+   "plugin": {
+    "id": "net.fabricmc.fabric-loom",
+    "version": "1.19.4"
+   },
+   "kind": "fabric",
+   "fabric": {
+    "mappingsMode": "none",
+    "defaultMc": null,
+    "loaderDep": "implementation"
+   }
+  },
+  "e1-forge": {
+   "gradle": "4.10.3",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg2",
+    "version": "2.3.10",
+    "style": "buildscript",
+    "mappings": "snapshot_20171003",
+    "apply": "net.minecraftforge.gradle.forge"
+   }
+  },
+  "e2-forge": {
+   "gradle": "4.10.3",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg3",
+    "version": "3.0.197",
+    "style": "buildscript",
+    "mappings": "snapshot",
+    "apply": "net.minecraftforge.gradle"
+   }
+  },
+  "e3-forge": {
+   "gradle": "8.10.2",
+   "runJdk": 17,
+   "targetJdk": 17,
+   "kind": "forge",
+   "forge": {
+    "family": "fg6",
+    "version": "[6.0,6.2)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e4-forge": {
+   "gradle": "8.10.2",
+   "runJdk": 17,
+   "targetJdk": 17,
+   "kind": "forge",
+   "forge": {
+    "family": "fg6",
+    "version": "[6.0,6.2)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e5-forge": {
+   "gradle": "8.10.2",
+   "runJdk": 17,
+   "targetJdk": 17,
+   "kind": "forge",
+   "forge": {
+    "family": "fg6",
+    "version": "[6.0,6.2)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e6-forge": {
+   "gradle": "8.10.2",
+   "runJdk": 17,
+   "targetJdk": 17,
+   "kind": "forge",
+   "forge": {
+    "family": "fg6",
+    "version": "[6.0,6.2)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e7-forge": {
+   "gradle": "8.10.2",
+   "runJdk": 17,
+   "targetJdk": 17,
+   "kind": "forge",
+   "forge": {
+    "family": "fg6",
+    "version": "[6.0.16,6.2)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e8-forge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "kind": "forge",
+   "forge": {
+    "family": "fg7",
+    "version": "[7.0.3,8)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e9-forge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "kind": "forge",
+   "forge": {
+    "family": "fg7",
+    "version": "[7.0.3,8)",
+    "style": "plugins",
+    "mappings": "official"
+   }
+  },
+  "e10-forge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 25,
+   "kind": "forge",
+   "forge": {
+    "family": "fg7",
+    "version": "[7.0.17,8)",
+    "style": "plugins",
+    "mappings": "none"
+   }
+  },
+  "e7-neoforge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 17,
+   "plugin": {
+    "id": "net.neoforged.moddev",
+    "version": "2.0.148"
+   },
+   "kind": "neoforge"
+  },
+  "e8-neoforge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "plugin": {
+    "id": "net.neoforged.moddev",
+    "version": "2.0.148"
+   },
+   "kind": "neoforge"
+  },
+  "e9-neoforge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 21,
+   "plugin": {
+    "id": "net.neoforged.moddev",
+    "version": "2.0.148"
+   },
+   "kind": "neoforge"
+  },
+  "e10-neoforge": {
+   "gradle": "9.8.2",
+   "runJdk": 25,
+   "targetJdk": 25,
+   "plugin": {
+    "id": "net.neoforged.moddev",
+    "version": "2.0.148"
+   },
+   "kind": "neoforge"
+  },
+  "e0b-legacyfabric": {
+   "gradle": "9.7.0",
+   "runJdk": 21,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "legacy-looming",
+    "version": "1.16.1"
+   },
+   "kind": "legacyfabric",
+   "legacyfabric": {
+    "defaultMc": "1.8.9"
+   }
+  },
+  "e0c-legacyfabric": {
+   "gradle": "9.7.0",
+   "runJdk": 21,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "legacy-looming",
+    "version": "1.16.1"
+   },
+   "kind": "legacyfabric",
+   "legacyfabric": {
+    "defaultMc": "1.9.4"
+   }
+  },
+  "e0c-forge": {
+   "gradle": "4.10.3",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg2",
+    "version": "2.2.5",
+    "style": "buildscript",
+    "apply": "net.minecraftforge.gradle.forge",
+    "mappings": "snapshot_20160531",
+    "defaultMc": "1.9.4"
+   }
+  },
+  "e0d-forge": {
+   "gradle": "4.10.3",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg2",
+    "version": "2.3.10",
+    "style": "buildscript",
+    "apply": "net.minecraftforge.gradle.forge",
+    "mappings": "snapshot_20170624",
+    "defaultMc": "1.12.1"
+   }
+  },
+  "e0a-legacyfabric": {
+   "gradle": "9.7.0",
+   "runJdk": 21,
+   "targetJdk": 8,
+   "plugin": {
+    "id": "legacy-looming",
+    "version": "1.16.1"
+   },
+   "kind": "legacyfabric",
+   "legacyfabric": {
+    "defaultMc": "1.7.10"
+   }
+  },
+  "e0a-forge": {
+   "gradle": "2.14.1",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg1",
+    "version": "1.2.3",
+    "style": "buildscript",
+    "apply": "forge",
+    "mappings": null,
+    "defaultMc": "1.7.10"
+   }
+  },
+  "e0b-forge": {
+   "gradle": "4.10.3",
+   "runJdk": 8,
+   "targetJdk": 8,
+   "kind": "forge",
+   "forge": {
+    "family": "fg2",
+    "version": "2.1.6",
+    "style": "buildscript",
+    "apply": "net.minecraftforge.gradle.forge",
+    "mappings": "snapshot_20151107",
+    "defaultMc": "1.8.9"
+   }
+  }
+ },
+ "mc": {
+  "1.12.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.13.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": "20180921-1.13"
+  },
+  "1.14": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 21,
+   "neoforge": null,
+   "forgeSnapshot": "20190719-1.14.3"
+  },
+  "1.14.1": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 10,
+   "neoforge": null,
+   "forgeSnapshot": "20190719-1.14.3"
+  },
+  "1.14.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 7,
+   "neoforge": null,
+   "forgeSnapshot": "20190719-1.14.3"
+  },
+  "1.14.3": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 13,
+   "neoforge": null,
+   "forgeSnapshot": "20190719-1.14.3"
+  },
+  "1.14.4": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 18,
+   "neoforge": null,
+   "forgeSnapshot": "20190719-1.14.3"
+  },
+  "1.15": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 2,
+   "neoforge": null,
+   "forgeSnapshot": "20200514-1.15.1"
+  },
+  "1.15.1": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 37,
+   "neoforge": null,
+   "forgeSnapshot": "20200514-1.15.1"
+  },
+  "1.15.2": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 17,
+   "neoforge": null,
+   "forgeSnapshot": "20200514-1.15.1"
+  },
+  "1.16": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 4,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.16.1": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 21,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.16.2": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 47,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.16.3": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 47,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.16.4": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 9,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.16.5": {
+   "java": 8,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 10,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.17": {
+   "java": 16,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 13,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.17.1": {
+   "java": 16,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 65,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.18": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.18.1": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 22,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.18.2": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 4,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.19": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 4,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.19.1": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 6,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.19.2": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 28,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.19.3": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 5,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.19.4": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 2,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.20": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.20.1": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 10,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.20.2": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 4,
+   "neoforge": "20.2.93",
+   "forgeSnapshot": null
+  },
+  "1.20.3": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.20.4": {
+   "java": 17,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 3,
+   "neoforge": "20.4.253",
+   "forgeSnapshot": null
+  },
+  "1.20.5": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.20.6": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 3,
+   "neoforge": "20.6.144",
+   "forgeSnapshot": null
+  },
+  "1.21": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 9,
+   "neoforge": "21.0.167",
+   "forgeSnapshot": null
+  },
+  "1.21.1": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 3,
+   "neoforge": "21.1.266",
+   "forgeSnapshot": null
+  },
+  "1.21.2": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.21.3": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 2,
+   "neoforge": "21.3.100",
+   "forgeSnapshot": null
+  },
+  "1.21.4": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 8,
+   "neoforge": "21.4.161",
+   "forgeSnapshot": null
+  },
+  "1.21.5": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": "21.5.101",
+   "forgeSnapshot": null
+  },
+  "1.21.6": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.21.7": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 8,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.21.8": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": "21.8.57",
+   "forgeSnapshot": null
+  },
+  "1.21.9": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 1,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.21.10": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 3,
+   "neoforge": "21.10.64",
+   "forgeSnapshot": null
+  },
+  "1.21.11": {
+   "java": 21,
+   "clientMappings": true,
+   "fabricMapping": "official",
+   "yarnBuild": 6,
+   "neoforge": "21.11.48",
+   "forgeSnapshot": null
+  },
+  "26.1": {
+   "java": 25,
+   "clientMappings": false,
+   "fabricMapping": "none",
+   "yarnBuild": null,
+   "neoforge": "26.1.2.126",
+   "forgeSnapshot": null
+  },
+  "26.1.1": {
+   "java": 25,
+   "clientMappings": false,
+   "fabricMapping": "none",
+   "yarnBuild": null,
+   "neoforge": "26.1.2.126",
+   "forgeSnapshot": null
+  },
+  "26.1.2": {
+   "java": 25,
+   "clientMappings": false,
+   "fabricMapping": "none",
+   "yarnBuild": null,
+   "neoforge": "26.1.2.126",
+   "forgeSnapshot": null
+  },
+  "26.2": {
+   "java": 25,
+   "clientMappings": false,
+   "fabricMapping": "none",
+   "yarnBuild": null,
+   "neoforge": "26.2.0.93",
+   "forgeSnapshot": null
+  },
+  "26.3": {
+   "java": 25,
+   "clientMappings": false,
+   "fabricMapping": "none",
+   "yarnBuild": null,
+   "neoforge": "26.3.0.103",
+   "forgeSnapshot": null
+  },
+  "1.7.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.3": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.4": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.5": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.6": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.7": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.8": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.9": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.7.10": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 603,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.1": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.3": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.4": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.5": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.6": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 603,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.7": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.8": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.8.9": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.9.4": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.10.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.11.2": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": "yarn",
+   "yarnBuild": 604,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.9": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.10": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.11": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.12": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  },
+  "1.12.1": {
+   "java": 8,
+   "clientMappings": false,
+   "fabricMapping": null,
+   "yarnBuild": null,
+   "neoforge": null,
+   "forgeSnapshot": null
+  }
+ }
+}

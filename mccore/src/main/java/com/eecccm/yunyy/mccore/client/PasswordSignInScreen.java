@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -59,7 +60,7 @@ public final class PasswordSignInScreen extends ScrollFrame {
       this.accountField.setHint(Component.translatable("yunyy.password.hint", VendorRegistry.activeVendor().label));
       this.passwordField = new EditBox(this.font, x, y + 26, panelWidth, 20, Component.translatable("yunyy.password.password"));
       this.passwordField.setMaxLength(64);
-      this.passwordField.addFormatter((text, offset) -> FormattedCharSequence.forward("•".repeat(text.length()), Style.EMPTY));
+      this.passwordField.addFormatter((text, offset) -> FormattedCharSequence.forward(com.eecccm.yunyy.core.util.Texts.repeat("•", text.length()), Style.EMPTY));
       this.addRenderableWidget(this.accountField);
       this.addRenderableWidget(this.passwordField);
       this.loginButton =  this.addRenderableWidget(
@@ -75,7 +76,7 @@ public final class PasswordSignInScreen extends ScrollFrame {
       }
       String account = this.accountField.getValue().trim();
       String password = this.passwordField.getValue();
-      if (account.isBlank() || password.isBlank()) {
+      if (account.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || password.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          this.status = Component.translatable("yunyy.password.fill_both").getString();
          this.statusColor = -34953;
          return;

@@ -58,9 +58,12 @@ public final class TraceLog {
    /** 兜底 sink：UTF-8 字节直写 {@code System.err}，不经过平台默认字符集转换。 */
    private static final LogSink FALLBACK = (level, message, thrown) -> {
       try {
-         System.err.write((message + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
+         // L8：兜底路径同样经过 Redactor，避免异常消息里的 URL/凭证直出 stderr。
+         String safe = Redactor.message(message);
+         System.err.write((safe + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
          if (thrown != null) {
-            thrown.printStackTrace(System.err);
+            String safeThrown = Redactor.message(thrown.toString());
+            System.err.write((safeThrown + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
          }
       } catch (Exception ignored) {
          // 兜底通道自身异常不得影响业务

@@ -27,5 +27,41 @@ import java.util.List;
  * @param name   歌单名称
  * @param tracks 歌单内歌曲（已按添加时间从新到旧排序）
  */
-public record PlaylistContents(String name, List<SongEntry> tracks) {
+public final class PlaylistContents {
+   private final String name;
+   private final List<SongEntry> tracks;
+
+   public PlaylistContents(String name, List<SongEntry> tracks) {
+      this.name = name;
+      this.tracks = tracks;
+   }
+
+   public String name() {
+      return name;
+   }
+   public List<SongEntry> tracks() {
+      return tracks;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      PlaylistContents that = (PlaylistContents) other;
+      return java.util.Objects.equals(name, that.name) && java.util.Objects.equals(tracks, that.tracks);
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(name, tracks);
+   }
+
+   @Override
+   public String toString() {
+      return "PlaylistContents(" + "name=" + name + ", " + "tracks=" + tracks + ")";
+   }
 }

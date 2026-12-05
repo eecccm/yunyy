@@ -33,7 +33,7 @@ public final class DisplayNames {
 
    /** 空歌手返回"未知歌手"本地化组件（可嵌入服务端 translatable 模板，由客户端按自身语言解析）；否则返回字面组件。 */
    public static MutableComponent artistComponent(String artist) {
-      if (artist == null || artist.isBlank()) {
+      if (artist == null || artist.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.unknown_artist");
       }
       return Component.literal(artist.trim());
@@ -41,7 +41,7 @@ public final class DisplayNames {
 
    /** 纯文本兜底：空歌手返回当前界面语言的"未知歌手"字符串；否则返回去首尾空白后的原始文本。仅供客户端界面拼接使用。 */
    public static String artist(String artist) {
-      if (artist == null || artist.isBlank()) {
+      if (artist == null || artist.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.unknown_artist").getString();
       }
       return artist.trim();
@@ -49,7 +49,7 @@ public final class DisplayNames {
 
    /** 空昵称返回"已登录账号"本地化组件；否则返回字面组件。 */
    public static MutableComponent accountComponent(String nickname) {
-      if (nickname == null || nickname.isBlank()) {
+      if (nickname == null || nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.unknown_account");
       }
       return Component.literal(nickname.trim());
@@ -57,7 +57,7 @@ public final class DisplayNames {
 
    /** 纯文本昵称兜底：空昵称返回当前界面语言的"已登录账号"；否则返回去首尾空白后的原始文本。 */
    public static String account(String nickname) {
-      if (nickname == null || nickname.isBlank()) {
+      if (nickname == null || nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.unknown_account").getString();
       }
       return nickname.trim();
@@ -72,7 +72,7 @@ public final class DisplayNames {
       if (!probeEnabled) {
          return Component.empty();
       }
-      if (note == null || note.isBlank()) {
+      if (note == null || note.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.vip_sep_unknown");
       }
       return Component.translatable("yunyy.ui.vip_sep_value", note.trim());
@@ -80,7 +80,7 @@ public final class DisplayNames {
 
    /** 歌单文件夹名兜底：收藏歌单（folderId 以 collection_3_ 开头）回退"我喜欢的音乐"，其余回退"歌单"；非空返回字面组件。 */
    public static MutableComponent playlistFolderComponent(String folderId, String folderName) {
-      if (folderName == null || folderName.isBlank()) {
+      if (folderName == null || folderName.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          boolean favorite = folderId != null && folderId.startsWith("collection_3_");
          return Component.translatable(favorite ? "yunyy.ui.playlist_favorite" : "yunyy.ui.playlist_unknown");
       }
@@ -89,7 +89,7 @@ public final class DisplayNames {
 
    /** 歌单内容页标题兜底：空名回退"歌单"；非空返回字面组件。 */
    public static MutableComponent playlistTitleComponent(String name) {
-      if (name == null || name.isBlank()) {
+      if (name == null || name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.playlist_unknown");
       }
       return Component.literal(name.trim());
@@ -97,7 +97,7 @@ public final class DisplayNames {
 
    /** 歌单文件夹名纯文本兜底：收藏歌单回退"我喜欢的音乐"，其余回退"歌单"；非空返回去空白文本。 */
    public static String playlistFolder(String folderId, String folderName) {
-      if (folderName == null || folderName.isBlank()) {
+      if (folderName == null || folderName.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          boolean favorite = folderId != null && folderId.startsWith("collection_3_");
          return Component.translatable(favorite ? "yunyy.ui.playlist_favorite" : "yunyy.ui.playlist_unknown").getString();
       }
@@ -106,7 +106,7 @@ public final class DisplayNames {
 
    /** 歌单内容页标题纯文本兜底：空名回退"歌单"；非空返回去空白文本。 */
    public static String playlistTitle(String name) {
-      if (name == null || name.isBlank()) {
+      if (name == null || name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return Component.translatable("yunyy.ui.playlist_unknown").getString();
       }
       return name.trim();

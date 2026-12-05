@@ -67,7 +67,7 @@ public interface VendorGateway {
 
    /** 账号密码登录（酷狗/概念版支持；网易云无此接口则保持扫码）。 */
    default CompletableFuture<AccountProfile> signInByPassword(String account, String password) {
-      return CompletableFuture.failedFuture(
+      return com.eecccm.yunyy.core.util.Futures.failed(
             new UnsupportedOperationException(vendor().label + " 不支持账号密码登录"));
    }
 
@@ -86,7 +86,48 @@ public interface VendorGateway {
    }
 
    /** 二维码创建结果：扫码 URL + 会话键 + 状态文案。 */
-   record QrInit(String url, String sessionKey, String statusText) {
+   public static final class QrInit {
+      private final String url;
+      private final String sessionKey;
+      private final String statusText;
+
+      public QrInit(String url, String sessionKey, String statusText) {
+         this.url = url;
+         this.sessionKey = sessionKey;
+         this.statusText = statusText;
+      }
+
+      public String url() {
+         return url;
+      }
+      public String sessionKey() {
+         return sessionKey;
+      }
+      public String statusText() {
+         return statusText;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         QrInit that = (QrInit) other;
+         return java.util.Objects.equals(url, that.url) && java.util.Objects.equals(sessionKey, that.sessionKey) && java.util.Objects.equals(statusText, that.statusText);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(url, sessionKey, statusText);
+      }
+
+      @Override
+      public String toString() {
+         return "QrInit(" + "url=" + url + ", " + "sessionKey=" + sessionKey + ", " + "statusText=" + statusText + ")";
+      }
    }
 
    /**
@@ -98,7 +139,54 @@ public interface VendorGateway {
     * @param args       错误码结构化参数
     * @param loginToken 成功阶段换取凭证所需的 token / cookie；其余阶段为空串
     */
-   record QrPoll(QrStage stage, VendorError error, Object[] args, String loginToken) {
+   public static final class QrPoll {
+      private final QrStage stage;
+      private final VendorError error;
+      private final Object[] args;
+      private final String loginToken;
+
+      public QrPoll(QrStage stage, VendorError error, Object[] args, String loginToken) {
+         this.stage = stage;
+         this.error = error;
+         this.args = args;
+         this.loginToken = loginToken;
+      }
+
+      public QrStage stage() {
+         return stage;
+      }
+      public VendorError error() {
+         return error;
+      }
+      public Object[] args() {
+         return args;
+      }
+      public String loginToken() {
+         return loginToken;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         QrPoll that = (QrPoll) other;
+         return java.util.Objects.equals(stage, that.stage) && java.util.Objects.equals(error, that.error) && java.util.Objects.equals(args, that.args) && java.util.Objects.equals(loginToken, that.loginToken);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(stage, error, args, loginToken);
+      }
+
+      @Override
+      public String toString() {
+         return "QrPoll(" + "stage=" + stage + ", " + "error=" + error + ", " + "args=" + args + ", " + "loginToken=" + loginToken + ")";
+      }
+
 
       public static QrPoll waiting() {
          return new QrPoll(QrStage.WAIT_SCAN, null, new Object[0], "");
@@ -120,5 +208,6 @@ public interface VendorGateway {
          return new QrPoll(QrStage.FAILED, error == null ? VendorError.UNKNOWN : error,
                args == null ? new Object[0] : args, "");
       }
+   
    }
 }

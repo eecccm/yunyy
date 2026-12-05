@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -277,12 +278,21 @@ public final class LayoutStudioScreen extends Screen {
       int dx = 0;
       int dy = 0;
       switch (keyCode) {
-         case 87 -> dy = -MOVE_STEP;   // W 上
-         case 83 -> dy = MOVE_STEP;    // S 下
-         case 65 -> dx = -MOVE_STEP;   // A 左
-         case 68 -> dx = MOVE_STEP;    // D 右
-         default -> {
-         }
+         case 87:
+            dy = -MOVE_STEP;
+            break;
+         case 83:
+            dy = MOVE_STEP;
+            break;
+         case 65:
+            dx = -MOVE_STEP;
+            break;
+         case 68:
+            dx = MOVE_STEP;
+            break;
+         default:
+
+            break;
       }
       if (dx != 0 || dy != 0) {
          this.moveSelected(dx, dy);
@@ -361,35 +371,73 @@ public final class LayoutStudioScreen extends Screen {
       }
 
       private static double initial(Kind kind) {
-         return switch (kind) {
-            case LYR_SCALE -> (LyricPreferences.scale() - 0.5) / 1.5;
-            case LINE_SP -> (LyricPreferences.rowGap() - 14) / 34.0;
-            case PARA_SP -> (LyricPreferences.blockGap() - 6) / 34.0;
-            case NOW_SCALE -> (HudPreferences.scale() - 0.5) / 1.5;
-         };
+         switch (kind) {
+            case LYR_SCALE:
+               return (LyricPreferences.scale() - 0.5) / 1.5;
+            case LINE_SP:
+               return (LyricPreferences.rowGap() - 14) / 34.0;
+            case PARA_SP:
+               return (LyricPreferences.blockGap() - 6) / 34.0;
+            case NOW_SCALE:
+               return (HudPreferences.scale() - 0.5) / 1.5;
+            default:
+               throw new AssertionError(kind);
+         }
       }
 
       protected void updateMessage() {
-         this.setMessage(Component.translatable(switch (this.kind) {
-            case LYR_SCALE -> "yunyy.layout.slider_lyr";
-            case LINE_SP -> "yunyy.layout.slider_line";
-            case PARA_SP -> "yunyy.layout.slider_para";
-            case NOW_SCALE -> "yunyy.layout.slider_now";
-         }, this.kind == Kind.LINE_SP || this.kind == Kind.PARA_SP
-            ? Math.round(switch (this.kind) {
-               case LINE_SP -> 14.0 + this.value * 34.0;
-               case PARA_SP -> 6.0 + this.value * 34.0;
-               default -> 0.0;
-            })
-            : Math.round((0.5 + this.value * 1.5) * 100.0)));
+         String key;
+         switch (this.kind) {
+            case LYR_SCALE:
+               key = "yunyy.layout.slider_lyr";
+               break;
+            case LINE_SP:
+               key = "yunyy.layout.slider_line";
+               break;
+            case PARA_SP:
+               key = "yunyy.layout.slider_para";
+               break;
+            case NOW_SCALE:
+               key = "yunyy.layout.slider_now";
+               break;
+            default:
+               throw new AssertionError(this.kind);
+         }
+         long rounded;
+         if (this.kind == Kind.LINE_SP || this.kind == Kind.PARA_SP) {
+            double scaled;
+            switch (this.kind) {
+               case LINE_SP:
+                  scaled = 14.0 + this.value * 34.0;
+                  break;
+               case PARA_SP:
+                  scaled = 6.0 + this.value * 34.0;
+                  break;
+               default:
+                  scaled = 0.0;
+                  break;
+            }
+            rounded = Math.round(scaled);
+         } else {
+            rounded = Math.round((0.5 + this.value * 1.5) * 100.0);
+         }
+         this.setMessage(Component.translatable(key, rounded));
       }
 
       protected void applyValue() {
          switch (this.kind) {
-            case LYR_SCALE -> LyricPreferences.setScale(0.5 + this.value * 1.5);
-            case LINE_SP -> LyricPreferences.setRowGap((int)Math.round(14.0 + this.value * 34.0));
-            case PARA_SP -> LyricPreferences.setBlockGap((int)Math.round(6.0 + this.value * 34.0));
-            case NOW_SCALE -> HudPreferences.setScale(0.5 + this.value * 1.5);
+            case LYR_SCALE:
+               LyricPreferences.setScale(0.5 + this.value * 1.5);
+               break;
+            case LINE_SP:
+               LyricPreferences.setRowGap((int)Math.round(14.0 + this.value * 34.0));
+               break;
+            case PARA_SP:
+               LyricPreferences.setBlockGap((int)Math.round(6.0 + this.value * 34.0));
+               break;
+            case NOW_SCALE:
+               HudPreferences.setScale(0.5 + this.value * 1.5);
+               break;
          }
       }
 

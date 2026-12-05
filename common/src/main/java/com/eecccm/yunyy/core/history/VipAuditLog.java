@@ -57,6 +57,11 @@ public final class VipAuditLog {
    /** 单文件大小上限（5MB），超出时仅保留尾部记录，防止审计日志撑爆配置目录。 */
    private static final long MAX_FILE_BYTES = 5L * 1024L * 1024L;
 
+   /** 滚动检查节流间隔（毫秒）：默认每 60 秒才做一次全文件 O(n) 扫描，避免高频 record() 每次全读全写。 */
+   private static final long ROTATE_INTERVAL_MILLIS = 60L * 1000L;
+   /** 上次滚动检查时间戳（在 LOCK 同步块内访问，无需 volatile）。 */
+   private static long lastRotateMillis = 0L;
+
    private static final Object LOCK = new Object();
 
    private VipAuditLog() {
@@ -125,32 +130,50 @@ public final class VipAuditLog {
             + " song=" + song
             + " source=" + origin
             + " result=" + outcome
-            + (detail.isBlank() ? "" : " note=" + detail);
+            + (detail.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : " note=" + detail);
    }
 
    private static String sanitize(String raw, String fallback, int maxLen) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       String cleaned = raw.replaceAll("[\\r\\n\\t\\p{Cntrl}]", " ").trim();
-      if (cleaned.isBlank()) {
+      if (cleaned.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       return cleaned.length() > maxLen ? cleaned.substring(0, maxLen) : cleaned;
    }
 
-   /** 按保留天数滚动剔除过期行；文件超上限时保留尾部记录。 */
+   /**
+    * 按保留天数滚动剔除过期行；文件超上限时保留尾部记录。
+    * 全文件 O(n) 扫描受 {@link #ROTATE_INTERVAL_MILLIS} 节流，文件逼近上限时不受节流限制。
+    */
    private static void rotateIfNeeded() {
       if (!Files.isRegularFile(AUDIT_FILE)) {
          return;
       }
+      // L5 节流：默认每 60 秒才做一次全文件 O(n) 扫描，避免高频 record() 每次全读全写。
+      // 用 O(1) 的 Files.size 守住硬上限：文件已达上限则跳过节流、立即裁剪。
+      long now = System.currentTimeMillis();
+      if (now - lastRotateMillis < ROTATE_INTERVAL_MILLIS) {
+         boolean oversize;
+         try {
+            oversize = Files.size(AUDIT_FILE) >= MAX_FILE_BYTES;
+         } catch (Exception ignored) {
+            oversize = true; // 无法取大小：按最坏情况处理，继续走滚动。
+         }
+         if (!oversize) {
+            return;
+         }
+      }
+      lastRotateMillis = now;
       long retentionMillis = Math.max(1L, ServerPolicy.auditRetentionDays) * 24L * 3600L * 1000L;
       long cutoff = System.currentTimeMillis() - retentionMillis;
       List<String> kept = new ArrayList<>();
       try (BufferedReader reader = Files.newBufferedReader(AUDIT_FILE, StandardCharsets.UTF_8)) {
          String line;
          while ((line = reader.readLine()) != null) {
-            if (!line.isBlank() && !isExpired(line, cutoff)) {
+            if (!line.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !isExpired(line, cutoff)) {
                kept.add(line);
             }
          }

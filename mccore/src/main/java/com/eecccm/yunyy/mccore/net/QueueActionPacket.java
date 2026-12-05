@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -26,7 +27,44 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record QueueActionPacket(int action, int index) implements CustomPacketPayload {
+public final class QueueActionPacket implements CustomPacketPayload {
+   private final int action;
+   private final int index;
+
+   public QueueActionPacket(int action, int index) {
+      this.action = action;
+      this.index = index;
+   }
+
+   public int action() {
+      return action;
+   }
+   public int index() {
+      return index;
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      QueueActionPacket that = (QueueActionPacket) other;
+      return action == that.action && index == that.index;
+   }
+
+   @Override
+   public int hashCode() {
+      return java.util.Objects.hash(action, index);
+   }
+
+   @Override
+   public String toString() {
+      return "QueueActionPacket(" + "action=" + action + ", " + "index=" + index + ")";
+   }
+
    public static final int REMOVE = 0;
    public static final int PLAY_NOW = 1;
    public static final int MOVE_UP = 2;

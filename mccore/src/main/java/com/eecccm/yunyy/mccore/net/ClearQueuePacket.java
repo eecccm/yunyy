@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.net;
@@ -25,7 +26,31 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 
-public record ClearQueuePacket() implements CustomPacketPayload {
+public final class ClearQueuePacket implements CustomPacketPayload {
+   public ClearQueuePacket() {
+   }
+
+   @Override
+   public boolean equals(Object other) {
+      if (this == other) {
+         return true;
+      }
+      if (other == null || getClass() != other.getClass()) {
+         return false;
+      }
+      return true;
+   }
+
+   @Override
+   public int hashCode() {
+      return 0;
+   }
+
+   @Override
+   public String toString() {
+      return "ClearQueuePacket(" + "" + ")";
+   }
+
    public static final Type<ClearQueuePacket> TYPE = new Type<>(PacketIds.id("clear_queue"));
    public static final StreamCodec<RegistryFriendlyByteBuf, ClearQueuePacket> CODEC = StreamCodec.unit(new ClearQueuePacket());
 

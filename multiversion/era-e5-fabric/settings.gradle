@@ -1,0 +1,12 @@
+// 插件标记仓库：只声明本加载器需要的源，避免撞不可达主机。
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'yunyy-mv-e5-fabric'
+
+// 粒度是 (代,加载器)：同代不同加载器的 Gradle 主版本要求互斥。

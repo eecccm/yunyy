@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -205,9 +206,60 @@ public final class TransportScreen extends ScrollFrame {
 
    private static String format(long millis) {
       long seconds = Math.max(0L, millis / 1000L);
-      return "%d:%02d".formatted(seconds / 60L, seconds % 60L);
+      return String.format("%d:%02d", seconds / 60L, seconds % 60L);
    }
 
-   private record QueueArrows(int x, int y, int width, Button up, Button down) {
+   private static final class QueueArrows {
+      private final int x;
+      private final int y;
+      private final int width;
+      private final Button up;
+      private final Button down;
+
+      public QueueArrows(int x, int y, int width, Button up, Button down) {
+         this.x = x;
+         this.y = y;
+         this.width = width;
+         this.up = up;
+         this.down = down;
+      }
+
+      public int x() {
+         return x;
+      }
+      public int y() {
+         return y;
+      }
+      public int width() {
+         return width;
+      }
+      public Button up() {
+         return up;
+      }
+      public Button down() {
+         return down;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         QueueArrows that = (QueueArrows) other;
+         return x == that.x && y == that.y && width == that.width && java.util.Objects.equals(up, that.up) && java.util.Objects.equals(down, that.down);
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(x, y, width, up, down);
+      }
+
+      @Override
+      public String toString() {
+         return "QueueArrows(" + "x=" + x + ", " + "y=" + y + ", " + "width=" + width + ", " + "up=" + up + ", " + "down=" + down + ")";
+      }
    }
 }

@@ -39,9 +39,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.eecccm.yunyy.core.net.http.HttpClient;
+import com.eecccm.yunyy.core.net.http.HttpRequest;
+import com.eecccm.yunyy.core.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -97,8 +97,8 @@ public final class QQMusicGateway implements VendorGateway {
 
    @Override
    public boolean authenticated() {
-      return !rawCookie.isBlank() && !uin.isBlank()
-            && (!qmKeyst.isBlank() || !qqmusicKey.isBlank());
+      return !rawCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !uin.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))
+            && (!qmKeyst.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || !qqmusicKey.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)));
    }
 
    @Override
@@ -157,7 +157,7 @@ public final class QQMusicGateway implements VendorGateway {
                   }
                   JsonObject s = e.getAsJsonObject();
                   String mid = songIdOf(s);
-                  if (mid.isBlank()) {
+                  if (mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      continue;
                   }
                   tracks.add(new SongEntry(vendor, mid, titleOf(s), artistOf(s),
@@ -210,17 +210,17 @@ public final class QQMusicGateway implements VendorGateway {
                   }
                   JsonObject d = e.getAsJsonObject();
                   String id = str(d, "dirid");
-                  if (id.isBlank()) {
+                  if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      id = str(d, "dissid");
                   }
-                  if (id.isBlank()) {
+                  if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      id = str(d, "tid");
                   }
-                  if (id.isBlank()) {
+                  if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      continue;
                   }
                   String folderName = str(d, "dirname");
-                  if (folderName.isBlank()) {
+                  if (folderName.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      folderName = str(d, "name");
                   }
                   int count = (int) numOf(d, "songnum");
@@ -246,7 +246,7 @@ public final class QQMusicGateway implements VendorGateway {
    public CompletableFuture<PlaylistContents> fetchPlaylistSongs(String folderId) {
       return CompletableFuture.supplyAsync(() -> {
          requireLogin();
-         if (folderId == null || folderId.isBlank()) {
+         if (folderId == null || folderId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             throw new VendorException(VendorError.PLAYLIST_ID_INVALID, vendor.label);
          }
          try {
@@ -282,10 +282,10 @@ public final class QQMusicGateway implements VendorGateway {
                   JsonObject songInfo = s.has("songinfo") && s.get("songinfo").isJsonObject()
                         ? s.getAsJsonObject("songinfo") : s;
                   String mid = songIdOf(songInfo);
-                  if (mid.isBlank()) {
+                  if (mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      mid = songIdOf(s);
                   }
-                  if (mid.isBlank()) {
+                  if (mid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                      continue;
                   }
                   long added = addTimeOf(s);
@@ -307,10 +307,10 @@ public final class QQMusicGateway implements VendorGateway {
                tracks.sort((a, b) -> Long.compare(b.addedAtMs(), a.addedAtMs()));
             }
             String name = r0d != null ? str(r0d, "dirname") : "";
-            if (name.isBlank() && r0d != null) {
+            if (name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && r0d != null) {
                name = str(r0d, "name");
             }
-            if (name.isBlank()) {
+            if (name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                name = "QQ音乐歌单";
             }
             return new PlaylistContents(name, tracks);
@@ -324,7 +324,7 @@ public final class QQMusicGateway implements VendorGateway {
 
    @Override
    public String resolveStreamUrl(String songId, String fallback) {
-      if (songId == null || songId.isBlank()) {
+      if (songId == null || songId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return fallback;
       }
       try {
@@ -375,7 +375,7 @@ public final class QQMusicGateway implements VendorGateway {
                continue;
             }
             String purl = str(e.getAsJsonObject(), "purl");
-            if (!purl.isBlank() && !"null".equalsIgnoreCase(purl)) {
+            if (!purl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(purl)) {
                return base + purl;
             }
          }
@@ -389,11 +389,11 @@ public final class QQMusicGateway implements VendorGateway {
    @Override
    public CompletableFuture<String> fetchLyrics(String songId) {
       return CompletableFuture.supplyAsync(() -> {
-         if (songId == null || songId.isBlank()) {
+         if (songId == null || songId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return "";
          }
          LyricBundle bundle = lyricBundle(songId);
-         if (bundle.lyric().isBlank()) {
+         if (bundle.lyric().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return "";
          }
          LyricBundle filled = fillAux(bundle);
@@ -425,8 +425,8 @@ public final class QQMusicGateway implements VendorGateway {
                ? r0.getAsJsonObject("data") : null;
          if (r0d != null) {
             LyricBundle bundle = new LyricBundle(lyricText(r0d, "lyric", "lrc"),
-                  lyricText(r0d, "trans"), lyricText(r0d, "roma"), !str(r0d, "roma").isBlank());
-            if (!bundle.lyric().isBlank()) {
+                  lyricText(r0d, "trans"), lyricText(r0d, "roma"), !str(r0d, "roma").codePoints().allMatch(__cp -> Character.isWhitespace(__cp)));
+            if (!bundle.lyric().codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                return bundle;
             }
          }
@@ -453,7 +453,7 @@ public final class QQMusicGateway implements VendorGateway {
             return new LyricBundle("", "", "", false);
          }
          return new LyricBundle(lyricText(root, "lyric"), lyricText(root, "trans"),
-               lyricText(root, "roma"), !str(root, "roma").isBlank());
+               lyricText(root, "roma"), !str(root, "roma").codePoints().allMatch(__cp -> Character.isWhitespace(__cp)));
       } catch (Exception e) {
          return new LyricBundle("", "", "", false);
       }
@@ -470,17 +470,17 @@ public final class QQMusicGateway implements VendorGateway {
          return bundle;
       }
       String[] info = RuntimeRegistry.currentSongInfo();
-      if (info == null || info.length == 0 || info[0] == null || info[0].isBlank()) {
+      if (info == null || info.length == 0 || info[0] == null || info[0].codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return bundle;
       }
       String artist = info.length > 1 && info[1] != null ? info[1] : "";
       String trans = bundle.trans();
       String roma = bundle.roma();
       String[] extra = auxLyrics(info[0], artist);
-      if (needTrans && trans.isBlank()) {
+      if (needTrans && trans.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          trans = extra[0];
       }
-      if (needRoma && roma.isBlank()) {
+      if (needRoma && roma.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          roma = extra[1];
       }
       return new LyricBundle(bundle.lyric(), trans, roma, true);
@@ -490,7 +490,7 @@ public final class QQMusicGateway implements VendorGateway {
    private static String[] auxLyrics(String title, String artist) {
       String[] out = { "", "" };
       try {
-         String query = SecretCipher.urlEncode(artist.isBlank() ? title : title + " " + artist);
+         String query = SecretCipher.urlEncode(artist.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? title : title + " " + artist);
          HttpRequest.Builder b = SafeHttpClient.builder(
                "https://music.163.com/api/search/get/web?s=" + query + "&type=1&limit=3");
          b.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0");
@@ -509,12 +509,12 @@ public final class QQMusicGateway implements VendorGateway {
          for (JsonElement e : result.getAsJsonArray("songs")) {
             if (e.isJsonObject()) {
                id = str(e.getAsJsonObject(), "id");
-               if (!id.isBlank()) {
+               if (!id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   break;
                }
             }
          }
-         if (id.isBlank()) {
+         if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return out;
          }
          HttpRequest.Builder lb = SafeHttpClient.builder(
@@ -544,7 +544,53 @@ public final class QQMusicGateway implements VendorGateway {
    }
 
    /** musicu 与旧版 fcgi 共用的歌词载荷：原文、翻译、音译文本，及音译字段是否下发。 */
-   private record LyricBundle(String lyric, String trans, String roma, boolean romaSeen) {
+   private static final class LyricBundle {
+      private final String lyric;
+      private final String trans;
+      private final String roma;
+      private final boolean romaSeen;
+
+      public LyricBundle(String lyric, String trans, String roma, boolean romaSeen) {
+         this.lyric = lyric;
+         this.trans = trans;
+         this.roma = roma;
+         this.romaSeen = romaSeen;
+      }
+
+      public String lyric() {
+         return lyric;
+      }
+      public String trans() {
+         return trans;
+      }
+      public String roma() {
+         return roma;
+      }
+      public boolean romaSeen() {
+         return romaSeen;
+      }
+
+      @Override
+      public boolean equals(Object other) {
+         if (this == other) {
+            return true;
+         }
+         if (other == null || getClass() != other.getClass()) {
+            return false;
+         }
+         LyricBundle that = (LyricBundle) other;
+         return java.util.Objects.equals(lyric, that.lyric) && java.util.Objects.equals(trans, that.trans) && java.util.Objects.equals(roma, that.roma) && romaSeen == that.romaSeen;
+      }
+
+      @Override
+      public int hashCode() {
+         return java.util.Objects.hash(lyric, trans, roma, romaSeen);
+      }
+
+      @Override
+      public String toString() {
+         return "LyricBundle(" + "lyric=" + lyric + ", " + "trans=" + trans + ", " + "roma=" + roma + ", " + "romaSeen=" + romaSeen + ")";
+      }
    }
 
    /** 依次尝试多个字段名，返回第一个能解出时间行的歌词文本；解不出视为缺失。 */
@@ -556,7 +602,7 @@ public final class QQMusicGateway implements VendorGateway {
             return text;
          }
          text = hexLyric(field);
-         if (!text.isBlank()) {
+         if (!text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return text;
          }
       }
@@ -607,9 +653,9 @@ public final class QQMusicGateway implements VendorGateway {
             String r = wantRoma && ms >= 0 ? nearestLine(roma, ms, origin) : "";
             String t = wantTrans && ms >= 0 ? nearestLine(trans, ms, origin) : "";
             sb.append('[').append(tag.group(1)).append(']');
-            if (r.isBlank() && t.isBlank()) {
+            if (r.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && t.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                sb.append(origin).append('\n');
-            } else if (t.isBlank()) {
+            } else if (t.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                sb.append(r).append('\u0001').append(origin).append('\u0001').append('\n');
             } else {
                sb.append(r).append('\u0001').append(origin).append('\u0001').append(t).append('\n');
@@ -617,7 +663,7 @@ public final class QQMusicGateway implements VendorGateway {
          }
       }
       String merged = sb.toString();
-      return merged.isBlank() ? lrc : merged;
+      return merged.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? lrc : merged;
    }
 
    /** 时间标签（mm:ss(.xx) 或 mm:ss:xxx）转毫秒，非法返回 -1。 */
@@ -649,7 +695,7 @@ public final class QQMusicGateway implements VendorGateway {
    /** 时间行归集：同一毫秒后出现的文本覆盖先前文本，保持时间升序。 */
    private static Map<Long, String> timedLines(String text) {
       Map<Long, String> lines = new TreeMap<>();
-      if (text == null || text.isBlank()) {
+      if (text == null || text.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return lines;
       }
       for (String raw : text.split("\\R")) {
@@ -658,7 +704,7 @@ public final class QQMusicGateway implements VendorGateway {
             continue;
          }
          String content = head.group(2).trim();
-         if (content.isBlank() || content.equals("//")) {
+         if (content.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || content.equals("//")) {
             continue;
          }
          Matcher tag = LRC_TAG.matcher(head.group(1));
@@ -687,7 +733,7 @@ public final class QQMusicGateway implements VendorGateway {
    }
 
    private static String decodeLyricField(String field) {
-      if (field.isBlank()) {
+      if (field.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       byte[] raw;
@@ -707,7 +753,7 @@ public final class QQMusicGateway implements VendorGateway {
       }
 
       String qrc = tryQrcInflate(raw);
-      if (!qrc.isBlank()) {
+      if (!qrc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return qrc;
       }
       return text;
@@ -757,18 +803,18 @@ public final class QQMusicGateway implements VendorGateway {
                   ? r0.getAsJsonObject("data") : null;
             if (r0d != null) {
                String name = str(r0d, "name");
-               if (!name.isBlank()) {
+               if (!name.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   this.nickname = name;
                   return AccountProfile.ok(name, "");
                }
             }
 
-            return AccountProfile.ok(nickname.isBlank() ? uin : nickname, "");
+            return AccountProfile.ok(nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? uin : nickname, "");
          } catch (VendorException e) {
             return AccountProfile.fail(e.code(), e.args());
          } catch (Exception e) {
             TraceLog.warn("{} 账号校验失败：{}", vendor.label, e.getMessage());
-            return AccountProfile.ok(nickname.isBlank() ? uin : nickname, "");
+            return AccountProfile.ok(nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? uin : nickname, "");
          }
       });
    }
@@ -777,13 +823,13 @@ public final class QQMusicGateway implements VendorGateway {
    public CompletableFuture<AccountProfile> importCredential(String raw) {
       return CompletableFuture.supplyAsync(() -> {
          String cookie = raw == null ? "" : raw.trim();
-         if (cookie.isBlank()) {
+         if (cookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return AccountProfile.fail(VendorError.CREDENTIAL_INVALID, vendor.label);
          }
          Map<String, String> kv = parseCookie(cookie);
          String u = firstNonBlank(kv, "uin", "wxuin");
          String k1 = firstNonBlank(kv, "qm_keyst", "qqmusic_key");
-         if (u.isBlank() || k1.isBlank()) {
+         if (u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || k1.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return AccountProfile.fail(VendorError.COOKIE_MISSING_FIELD, vendor.label);
          }
          this.uin = u;
@@ -794,7 +840,7 @@ public final class QQMusicGateway implements VendorGateway {
          this.rawCookie = cookie;
 
          AccountProfile checked = verifyAccount().join();
-         return checked.active() ? checked : AccountProfile.ok(nickname.isBlank() ? uin : nickname, "");
+         return checked.active() ? checked : AccountProfile.ok(nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? uin : nickname, "");
       });
    }
 
@@ -810,7 +856,7 @@ public final class QQMusicGateway implements VendorGateway {
       nickname = "";
       qrSig = "";
       qrToken = 0L;
-      if (old != null && !old.isBlank()) {
+      if (old != null && !old.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          MemoryWipe.wipe(old.toCharArray());
       }
    }
@@ -821,7 +867,7 @@ public final class QQMusicGateway implements VendorGateway {
 
    public void restoreSession(String raw) {
       String cookie = raw == null ? "" : raw.trim();
-      if (cookie.isBlank()) {
+      if (cookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return;
       }
       Map<String, String> kv = parseCookie(cookie);
@@ -835,7 +881,7 @@ public final class QQMusicGateway implements VendorGateway {
 
    @Override
    public CompletableFuture<AccountProfile> signInByPassword(String account, String password) {
-      return CompletableFuture.failedFuture(
+      return com.eecccm.yunyy.core.util.Futures.failed(
             new UnsupportedOperationException(vendor.label + " 不支持账号密码登录，请使用扫码或导入 Cookie"));
    }
 
@@ -860,7 +906,7 @@ public final class QQMusicGateway implements VendorGateway {
             qrsig = c.substring(i + 6, end < 0 ? c.length() : end);
          }
       }
-      if (qrsig.isBlank()) {
+      if (qrsig.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          throw new VendorException(VendorError.QR_KEY_MISSING, vendor.label);
       }
       this.qrSig = qrsig;
@@ -871,7 +917,7 @@ public final class QQMusicGateway implements VendorGateway {
 
    @Override
    public QrPoll pollQr(String sessionKey) throws Exception {
-      if (qrSig.isBlank()) {
+      if (qrSig.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return QrPoll.failed(VendorError.QR_SESSION_MISSING, vendor.label);
       }
       long ts = System.currentTimeMillis();
@@ -896,7 +942,7 @@ public final class QQMusicGateway implements VendorGateway {
       if ("登录成功".equals(status) || "Login Success".equalsIgnoreCase(status)) {
 
          String cookie = chaseQmKeyst(third);
-         if (cookie.isBlank()) {
+         if (cookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return QrPoll.failed(VendorError.CREDENTIAL_INVALID, vendor.label);
          }
          return QrPoll.success(cookie);
@@ -918,7 +964,7 @@ public final class QQMusicGateway implements VendorGateway {
          .build();
 
    private String chaseQmKeyst(String u1) {
-      if (u1 == null || u1.isBlank()) {
+      if (u1 == null || u1.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       try {
@@ -947,7 +993,7 @@ public final class QQMusicGateway implements VendorGateway {
             }
             if (r.statusCode() >= 300 && r.statusCode() < 400) {
                String loc = r.headers().firstValue("Location").orElse(null);
-               if (loc == null || loc.isBlank()) {
+               if (loc == null || loc.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                   break;
                }
                current = uri.resolve(loc).toString();
@@ -957,18 +1003,18 @@ public final class QQMusicGateway implements VendorGateway {
          }
          String u = firstNonBlank(cookies, "uin", "wxuin");
          String k = firstNonBlank(cookies, "qm_keyst", "qqmusic_key");
-         if (u.isBlank() || k.isBlank()) {
+         if (u.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) || k.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return "";
          }
          StringBuilder sb = new StringBuilder();
          sb.append("uin=").append(u);
-         if (!cookies.getOrDefault("qm_keyst", "").isBlank()) {
+         if (!cookies.getOrDefault("qm_keyst", "").codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             sb.append("; qm_keyst=").append(cookies.get("qm_keyst"));
          }
-         if (!cookies.getOrDefault("qqmusic_key", "").isBlank()) {
+         if (!cookies.getOrDefault("qqmusic_key", "").codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             sb.append("; qqmusic_key=").append(cookies.get("qqmusic_key"));
          }
-         if (!cookies.getOrDefault("qqCookiePlaybackKey", "").isBlank()) {
+         if (!cookies.getOrDefault("qqCookiePlaybackKey", "").codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             sb.append("; qqCookiePlaybackKey=").append(cookies.get("qqCookiePlaybackKey"));
          }
          return sb.toString();
@@ -1004,7 +1050,7 @@ public final class QQMusicGateway implements VendorGateway {
       comm.addProperty("ct", 24);
       comm.addProperty("cv", 4747474);
       comm.addProperty("platform", "yqq.json");
-      comm.addProperty("uin", uin.isBlank() ? "0" : uin);
+      comm.addProperty("uin", uin.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : uin);
       comm.addProperty("format", "json");
       comm.addProperty("notice", 0);
       return comm;
@@ -1075,8 +1121,8 @@ public final class QQMusicGateway implements VendorGateway {
    }
 
    private long gTk() {
-      String src = pSkey.isBlank() ? (qmKeyst.isBlank() ? "" : qmKeyst) : pSkey;
-      if (src.isBlank()) {
+      String src = pSkey.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? (qmKeyst.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "" : qmKeyst) : pSkey;
+      if (src.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return 5381L;
       }
       long h = 5381;
@@ -1093,7 +1139,7 @@ public final class QQMusicGateway implements VendorGateway {
    }
 
    private String cookieHeader() {
-      if (rawCookie.isBlank()) {
+      if (rawCookie.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       return rawCookie;
@@ -1113,7 +1159,7 @@ public final class QQMusicGateway implements VendorGateway {
    private static String firstNonBlank(Map<String, String> kv, String... keys) {
       for (String k : keys) {
          String v = kv.get(k);
-         if (v != null && !v.isBlank()) {
+         if (v != null && !v.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return v;
          }
       }
@@ -1158,10 +1204,10 @@ public final class QQMusicGateway implements VendorGateway {
          return "";
       }
       String id = str(s, "songmid");
-      if (id.isBlank()) {
+      if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          id = str(s, "mid");
       }
-      if (id.isBlank()) {
+      if (id.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          id = str(s, "strMediaMid");
       }
       return id;
@@ -1173,15 +1219,15 @@ public final class QQMusicGateway implements VendorGateway {
          return "";
       }
       String title = str(s, "songname");
-      if (title.isBlank()) {
+      if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          title = str(s, "name");
       }
-      if (title.isBlank()) {
+      if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          title = str(s, "title");
       }
-      if (title.isBlank()) {
+      if (title.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          String filename = str(s, "filename");
-         if (!filename.isBlank()) {
+         if (!filename.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             int dot = filename.lastIndexOf('.');
             title = dot > 0 ? filename.substring(0, dot) : filename;
          }
@@ -1202,10 +1248,10 @@ public final class QQMusicGateway implements VendorGateway {
             }
             JsonObject singer = se.getAsJsonObject();
             String n = str(singer, "name");
-            if (n.isBlank()) {
+            if (n.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                n = str(singer, "title");
             }
-            if (!n.isBlank()) {
+            if (!n.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
                if (sb.length() > 0) {
                   sb.append('/');
                }
@@ -1263,16 +1309,16 @@ public final class QQMusicGateway implements VendorGateway {
          return "";
       }
       String albumMid = str(s, "albummid");
-      if (albumMid.isBlank() && s.has("album") && s.get("album").isJsonObject()) {
+      if (albumMid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && s.has("album") && s.get("album").isJsonObject()) {
          albumMid = str(s.getAsJsonObject("album"), "mid");
       }
-      if (!albumMid.isBlank()) {
+      if (!albumMid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return normalizeCoverUrl("https://y.qq.com/music/photo_new/T002R300x300M000"
                + albumMid + ".jpg?max_age=2592000");
       }
       for (String key : new String[]{"cover", "pic", "img", "album_pic"}) {
          String raw = str(s, key);
-         if (!raw.isBlank()) {
+         if (!raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             return normalizeCoverUrl(raw);
          }
       }
@@ -1281,7 +1327,7 @@ public final class QQMusicGateway implements VendorGateway {
 
    /** 封面 URL 归一化：{size} 替换、http 升级 https、仅放行 QQ 音乐可信域；非法返回空串。 */
    private static String normalizeCoverUrl(String raw) {
-      if (raw == null || raw.isBlank()) {
+      if (raw == null || raw.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          return "";
       }
       raw = raw.trim().replace("{size}", "120");

@@ -105,8 +105,8 @@ public final class ErrorMessages {
    private static VendorException unwrapVendor(Throwable throwable) {
       Throwable current = throwable;
       while (current != null) {
-         if (current instanceof VendorException ve) {
-            return ve;
+         if (current instanceof VendorException) {
+            return (VendorException) current;
          }
          current = current.getCause();
       }

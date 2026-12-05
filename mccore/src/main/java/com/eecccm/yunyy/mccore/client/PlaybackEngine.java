@@ -15,6 +15,7 @@
  * 附加许可（依据 GPL-3.0 第 7 条）：本模组适用“链接例外”，允许本模组与
  * Minecraft 及 Forge / Fabric / NeoForge 等运行时链接，而无需使这些运行时
  * 或任何组合作品整体受到 GPL 约束。GPL-3.0 仅约束本模组自身代码。
+ * Based on cloudmusic-sync © doorbi (MIT)
  */
 
 package com.eecccm.yunyy.mccore.client;
@@ -242,24 +243,29 @@ public final class PlaybackEngine {
    }
 
    private static long awaitPlayable(PlayPacket expected) throws InterruptedException {
-      while (true) {
-         long wait;
-         synchronized (LOCK) {
-            while (currentSong == expected && paused) {
-               LOCK.wait();
-            }
+      // L4：先等暂停解除，再在 LOCK 内单次等待剩余时间；不再用 50ms 轮询。
+      // LOCK 在每次状态变更（切歌 / 暂停 / 恢复）时都会被 notifyAll 唤醒，无需轮询兜底。
+      synchronized (LOCK) {
+         while (currentSong == expected && paused) {
+            LOCK.wait();
+         }
 
+         if (currentSong != expected) {
+            throw new CancellationException();
+         }
+
+         long wait = timelineStartAtMillis - System.currentTimeMillis();
+         while (wait > 0L && currentSong == expected) {
+            LOCK.wait(wait);
             if (currentSong != expected) {
                throw new CancellationException();
             }
-
             wait = timelineStartAtMillis - System.currentTimeMillis();
-            if (wait <= 0L) {
-               return timelineStartAtMillis;
-            }
          }
-
-         Thread.sleep(Math.min(wait, 50L));
+         if (currentSong != expected) {
+            throw new CancellationException();
+         }
+         return timelineStartAtMillis;
       }
    }
 
@@ -408,7 +414,9 @@ public final class PlaybackEngine {
       Throwable current = throwable;
 
       for (int depth = 0; depth < 12; depth++) {
-         Throwable nested = current instanceof JavaLayerException javaLayer ? javaLayer.getException() : current.getCause();
+         Throwable nested = current instanceof JavaLayerException
+            ? ((JavaLayerException) current).getException()
+            : current.getCause();
          if (nested == null || nested == current) {
             return current;
          }
@@ -549,7 +557,7 @@ public final class PlaybackEngine {
    }
 
    private static URI parseMusicUri(String url) {
-      if (url != null && !url.isBlank() && !"null".equalsIgnoreCase(url.trim())) {
+      if (url != null && !url.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) && !"null".equalsIgnoreCase(url.trim())) {
          String normalized = url.trim();
          if (normalized.startsWith("//")) {
             normalized = "https:" + normalized;
@@ -567,20 +575,22 @@ public final class PlaybackEngine {
 
    private static String publicAudioUrl(String provider, String songId) {
       String prov = provider == null ? "netease" : provider;
-      if (songId == null || songId.isBlank()) {
+      if (songId == null || songId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
          throw new VendorException(VendorError.STREAM_RESOLVE_FAILED);
       }
-      return switch (prov) {
-         case "kugou" -> "https://trackerlite.kugou.com/i/ipredirect?hash=" + songId + "&plat=0&version=8990&album_audio_id=0";
-         case "qq" -> "";
-         default -> {
-            if (songId.matches("[1-9][0-9]{0,18}")) {
-               yield "https://music.163.com/song/media/outer/url?id=" + songId + ".mp3";
-            } else {
-               throw new VendorException(VendorError.STREAM_RESOLVE_FAILED);
-            }
-         }
-      };
+      switch (prov) {
+         case "kugou":
+            return "https://trackerlite.kugou.com/i/ipredirect?hash=" + songId + "&plat=0&version=8990&album_audio_id=0";
+         case "qq":
+            return "";
+         default:
+               if (songId.matches("[1-9][0-9]{0,18}")) {
+                  return "https://music.163.com/song/media/outer/url?id=" + songId + ".mp3";
+               } else {
+                  throw new VendorException(VendorError.STREAM_RESOLVE_FAILED);
+               }
+
+      }
    }
    private static boolean isTrustedMusicHost(String host) {
       return host != null
