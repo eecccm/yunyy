@@ -1,10 +1,12 @@
 modLoader="javafml"
-# FML 版本取自本实例 fmlloader-26.2-65.1.5.jar 的 Implementation-Version（65.1.5），
-# 写成 [65,) 与该大版本严格对齐；旧值 [52,) 是 Forge 1.21.x 的 FML 线，语义过宽。
-loaderVersion="[65,)"
+# FML 版本线随 Forge 构建号走（gradle.properties 的 forge_fml_major）：
+#   26.1 → 62 / 26.1.1 → 63 / 26.1.2 → 64 / 26.2 → 65 / 26.3 → 66。
+# 取 fmlloader 的 Implementation-Version 大版本（如 65.1.5 → 65），写成 [<大版本>,)
+# 与该线严格对齐；硬编码某个 26.x 的数会在更低的 26.x 上被加载器拒绝（旧值 [52,) 是 1.21.x 线）。
+loaderVersion="[${forge_fml_major},)"
 license="GPL-3.0 with linking exception"
 
-# 注意：[features] 是 NeoForge 专有的语言特性表，Forge 26.2 的 ModFileParser 不解析该段，
+# 注意：[features] 是 NeoForge 专有的语言特性表，Forge 26.x 的 ModFileParser 不解析该段，
 # 写在这里会被静默忽略。Forge 的 Java 25 运行要求由加载器自身（fmlloader）保证，
 # 模组侧无需也无法通过元数据声明。保留此段仅为与 neoforge 侧元数据结构对齐，不产生实际约束。
 [features.${mod_id}]
@@ -22,6 +24,8 @@ credits="eecccm 与 AI 协作开发，部分内容由 AI 辅助生成；基于 c
 [[dependencies.${mod_id}]]
     modId="forge"
     mandatory=true
-    versionRange="[26.2,)"
+    # Forge 自身的 mod 版本就是 FML 构建号（日志 "Forge mod loading, version 65.1.4"），
+    # 因此这里同样用 FML 大版本线，而不是 Minecraft 版本号。
+    versionRange="[${forge_fml_major},)"
     ordering="NONE"
     side="BOTH"

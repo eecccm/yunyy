@@ -84,6 +84,7 @@ public final class LyricPreferences {
          tuningMode = Boolean.parseBoolean(p.getProperty("tuningMode", "false"));
       } catch (Exception e) {
          TraceLog.warn("无法读取歌词 HUD 配置，已使用默认值", e);
+      
       }
       FeatureSwitch.lyricTranslation = showTranslation;
       FeatureSwitch.lyricRomaji = showRomaji;
@@ -240,6 +241,7 @@ public final class LyricPreferences {
          }
       } catch (IOException e) {
          TraceLog.warn("无法保存歌词 HUD 配置", e);
+      
       }
       dirty = false;
       snapshot();
@@ -250,6 +252,7 @@ public final class LyricPreferences {
          return clampDouble(Double.parseDouble(raw.trim()), min, max, fallback);
       } catch (Exception e) {
          return fallback;
+      
       }
    }
 
@@ -265,6 +268,7 @@ public final class LyricPreferences {
          return clampInt(Integer.parseInt(raw.trim()), min, max);
       } catch (Exception e) {
          return fallback;
+      
       }
    }
 

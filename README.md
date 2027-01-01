@@ -50,7 +50,7 @@ MIT → GPL 为单向兼容：上游 MIT 代码可在保留其版权声明的前
 
 | 项目 | 说明 |
 | --- | --- |
-| 游戏版本 | Minecraft 26.2（当前主构建目标）；跨版本骨架覆盖 ≥1.7 的正式版 |
+| 游戏版本 | Minecraft 26.2（当前主构建目标）；最高 26.3（Forge 26.3-66.1.5 已编译验证）；跨版本骨架覆盖 1.7.10 起的正式版 |
 | Fabric | Fabric Loader 0.19.5+（Fabric API 0.161.0+26.2） |
 | Forge | Forge 26.2-65.1.x（ForgeGradle 构建） |
 | NeoForge | NeoForge 26.2.0.90（ModDevGradle 构建） |
@@ -79,21 +79,31 @@ MIT → GPL 为单向兼容：上游 MIT 代码可在保留其版权声明的前
 
 ## 构建
 
-本项目采用离线可复现的工具链（不依赖网络抓取即可校验核心源码）：
+本项目采用离线可复现的工具链（不依赖网络抓取即可校验与构建，以下命令均在 `work/` 目录执行）：
 
 ```bash
-# common 核心层：真实 JDK 8 + --release 8/11/17/21/25 六档编译
-python tools/mkfargs.py zhengli common
-python tools/runjavac.py tools/args_zhengli_common.txt
+# ① common + multiversion/api 六档编译（真实 JDK 8 + --release 8/11/17/21/25）
+python tools/verify_release.py
 
-# common + mccore：JDK 25 + 本地依赖库（cpall2）编译
-python tools/mkfargs.py zhengli common,mccore
-python tools/runjavac.py tools/args_zhengli_common_mccore.txt
+# ② 三端加载器 26.2 离线编译（JDK 25 + 本机 PCL 实例运行库，源码 = common + mccore + 加载器）
+python offline_build.py fabric   26.2-0.20.1
+python offline_build.py forge    26.2-65.1.5
+python offline_build.py neoforge 26.2-26.2.0.90
+# 最高支持版本 26.3（用 YUNYY_OUT 隔离输出目录，避免覆盖 26.2 的 classes_check/<loader>）
+# YUNYY_OUT=<隔离目录> python offline_build.py forge 26.3-66.1.5
+
+# ③ 打包 26.2 三端 jar 到 work/out/（旧同名 jar 自动改名为 .<时间戳>.bak 留底）
+python tools/package_zhengli_loaders.py   # forge / neoforge
+python tools/package_zhengli_fabric.py    # fabric
 ```
 
-跨版本骨架在 `multiversion/` 下，由 `tools/gen_targets.py`（版本事实来源）与 `tools/gen_eras.py`（工程生成）维护，`tools/verify_eras.py` 负责配置阶段验证。各 era 工程使用与其加载器代际匹配的 Gradle / JDK；具体矩阵见 `multiversion/build-matrix.json` 与 `multiversion/AUTHORITATIVE-MATRIX.md`。
+跨版本骨架在 `zhengli/multiversion/` 下，由 `multiversion/tools/gen_targets.py`（版本事实来源）与 `multiversion/tools/gen_eras.py`（工程生成）维护，`multiversion/tools/verify_eras.py` 负责配置阶段验证。各 era 工程使用与其加载器代际匹配的 Gradle / JDK；具体矩阵见 `multiversion/build-matrix.json` 与 `multiversion/AUTHORITATIVE-MATRIX.md`。
 
-主源码的加载器模块构建仍由仓库的 Gradle 工程完成（要求 JDK 25），各加载器版本坐标集中在 `gradle.properties`。
+主源码的加载器模块也可由仓库的 Gradle 工程构建（要求 JDK 25），各加载器版本坐标集中在 `gradle.properties`；其中 Fabric 26.2 因上游缺少 Yarn 26.x 映射，本机改走上面的 `offline_build.py` 离线编译路径。
+
+### 预构建产物
+
+`dist/26.x/` 收录 26.1 / 26.1.1 / 26.1.2 / 26.2 / 26.3 × Fabric / Forge / NeoForge 共 15 个成品 jar 与 `SHA256SUMS-26x.txt`（2027-01-01 定稿，15/15 已实机试运行通过，见 `docs/REBUILD-AND-COMPAT-REPORT.md` 6.5 节）；装法与校验见 `dist/26.x/README.md`。
 
 ## 模块结构
 
@@ -123,6 +133,10 @@ yunyy/
 
 `zhengli/docs/` 下保存了本模组的设计与验收文档：
 
+- `P0-SPI-COMPLETION-REPORT.md` — P0 完成报告：版本下限收窄至 1.7.10 + 五个 SPI 接口定义（P1–P6 未开工）。
+- `UNIFIED-CORE-BUILD-PLAN.md` — 统一核心跨版本构建方案（P0–P6 五阶段）。
+- `MCCORE-ERA-ADAPTATION-ASSESSMENT.md` — mccore 层跨代适配评估。
+- `REBUILD-AND-COMPAT-REPORT.md` — 26.2 三端源码重建、26.3 按键 API 跨版本兼容、26.x 全 15 目标云端编包与本机实机验证记录。
 - `ENCRYPTION-DESIGN-PROMPT.md` — 本地凭证加密方案设计提示词（历史设计稿，当前实现为强绑定版，以源码注释为准）。
 - `MOD-INTRO.md` — 模组简介。
 - `LOWER-VERSION-VALIDATION.md` — 跨版本骨架与低版本映射验证分析。

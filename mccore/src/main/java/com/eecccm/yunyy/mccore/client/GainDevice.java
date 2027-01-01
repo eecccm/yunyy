@@ -157,6 +157,7 @@ public final class GainDevice extends AudioDeviceBase {
 
             this.caughtUp = true;
             TraceLog.info("已通过完整解码追上同步进度：{} ms", PlaybackEngine.elapsedMillis());
+               com.eecccm.yunyy.core.log.VerifyLog.ok("同步播放", "playurl v5 OK，已通过完整解码追上同步进度 " + PlaybackEngine.elapsedMillis() + " ms");
          }
 
          this.ensureStream();

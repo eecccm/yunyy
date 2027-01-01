@@ -57,6 +57,7 @@ public final class GainPreferences {
          }
       } catch (Exception e) {
          TraceLog.warn("无法读取音量配置，将使用默认音量", e);
+      
       }
    }
 
@@ -105,6 +106,7 @@ public final class GainPreferences {
          }
       } catch (IOException e) {
          TraceLog.warn("无法保存音量配置", e);
+      
       }
    }
 }

@@ -40,6 +40,12 @@ public final class TraceLog {
    /** 当前输出阈值：INFO 及以上才下发到 sink；DEBUG 默认过滤。 */
    private static volatile int threshold = LogSink.INFO;
 
+   /** 绑定 yunyy 专属全量日志目录（由 MC 耦合层在模组初始化时调用一次）。
+    * @return yunyy.log 绝对路径，供启动提示使用 */
+   public static String bindFile(java.nio.file.Path logDir) {
+      return YunyyFileLog.bind(logDir);
+   }
+
    private static volatile LogSink sink;
 
    private TraceLog() {
@@ -60,7 +66,8 @@ public final class TraceLog {
       try {
          // L8：兜底路径同样经过 Redactor，避免异常消息里的 URL/凭证直出 stderr。
          String safe = Redactor.message(message);
-         System.err.write((safe + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
+         // 仅 current()==null 时的最后兜底；禁止改为 TraceLog.info（会在 emit 内递归）
+      System.err.write((safe + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
          if (thrown != null) {
             String safeThrown = Redactor.message(thrown.toString());
             System.err.write((safeThrown + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
@@ -81,7 +88,11 @@ public final class TraceLog {
       }
       try {
          // 统一兜底：组装后的消息在落盘前再过一遍凭证 / 指纹脱敏，防止调用点遗漏。
-         current().emit(level, Redactor.message(message), thrown);
+         String safe = Redactor.message(message);
+         YunyyFileLog.append(level, safe, thrown);
+         if (level >= LogSink.WARN || safe.startsWith("[VERIFY]") || safe.startsWith("[STARTUP]")) {
+            current().emit(level, safe, thrown);
+         }
       } catch (Exception ignored) {
          // 日志通道异常不得抛回业务调用方
       }

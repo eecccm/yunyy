@@ -31,12 +31,12 @@ CODES = os.path.dirname(ROOT)                # .../zhengli
 CACHE = os.path.join(ROOT, ".cache")
 OUT = os.path.join(ROOT, "targets.json")
 
-# 用户口径（m05596/m05667）是「>=1.7 的正式版」，不是字面单版本 1.7.2。
-# 实测 Mojang manifest：1.7 / 1.7.1 只有 snapshot，1.7 系列首个 release 是 1.7.2，
-# 因此「>=1.7 正式版」与「>=1.7.2」集合完全相同 = 84 个（1.7.2..26.3）。
+# 用户口径（m10215）：最低支持 Minecraft 1.7.10，最高 26.3。
+# 1.7.2–1.7.9 虽是正式版，但按用户最新要求不再纳入（收窄到 1.7.10 起）。
 # 下限用数值元组判定，避免依赖某个具体版本字符串是否在 manifest 中。
-BASELINE = "1.7"
-BASELINE_TUPLE = (1, 7)
+# version_tuple("1.7.10")=(1,7,10)，故 1.7.2..1.7.9 会被 >= 判定正确排除。
+BASELINE = "1.7.10"
+BASELINE_TUPLE = (1, 7, 10)
 
 
 def version_tuple(s):
@@ -51,10 +51,9 @@ def version_tuple(s):
 # MC 内部 API 代划分。这是人工判断（加载器与 MC 自身的破坏性改动位置），
 # 不是抓取数据——每次 MC 大改后需人工复核。
 #
-# 用户口径（m05596/m05667）是「>=1.7 的正式版」。实测 Mojang manifest 里
-# 1.7 / 1.7.1 只有 snapshot，1.7 系列首个 release 是 1.7.2，故保留版本集合
-# = 1.7.2..26.3 共 84 个正式版。ERAS 只列真实 release，不列快照版本号。
-# e0a–e0d 覆盖 1.7.2–1.12.1（<1.13），e1 为 1.12.2，e2 起为 Flattening 之后。
+# 口径：版本覆盖 1.7.10 .. 26.3（m10215），世代边界由 MC 破坏性改动划定：
+# 1.7.2..1.7.9 虽是正式版，但按最新要求不再纳入。ERAS 只列真实 release。
+# e0a–e0d 覆盖 1.7.10–1.12.1（<1.13），e1 为 1.12.2，e2 起为 Flattening 之后。
 # 边界依据全部来自实测，不是印象：
 #   - 1.7.2–1.12.2 全部由官方启动器以 jre-legacy（Java 8）运行，全部没有
 #     client_mappings/server_mappings（逐个 version json 取证）。
@@ -65,7 +64,7 @@ def version_tuple(s):
 #   - Legacy Fabric（legacy-looming 1.16.1）实测可为 1.7.10 / 1.9.4 / 1.11.2
 #     等构建（gradle tasks 均 BUILD SUCCESSFUL）。
 ERAS = [
-    ("e0a", ["1.7.2", "1.7.3", "1.7.4", "1.7.5", "1.7.6", "1.7.7", "1.7.8", "1.7.9", "1.7.10",
+    ("e0a", ["1.7.10",
              "1.8", "1.8.1", "1.8.2", "1.8.3", "1.8.4", "1.8.5", "1.8.6", "1.8.7", "1.8.8"],
             "1.7.x/1.8.x；ForgeGradle 1.2.3（Gradle 2.14.1）代；Legacy Fabric 有 Yarn", "pre-1.8.9"),
     ("e0b", ["1.8.9"],
@@ -128,13 +127,16 @@ def jget(url):
     return json.loads(fetch(url).decode("utf-8"))
 
 
+EXCLUDE_RELEASES = set()  # 26.3 发布后曾一度暂缓接入；实测 Forge 26.3-recommended=66.1.0 / 26.3-latest=66.1.5、Fabric 26.3 stable=True，已恢复纳入
+
+
 def load_releases():
     man = jget("https://launchermeta.mojang.com/mc/game/version_manifest_v2.json")
     rel = [v for v in man["versions"] if v["type"] == "release"]
     ids = [v["id"] for v in rel]
     # 按数值版本下界筛选，而不是 ids.index(BASELINE)：
     # 1.7 / 1.7.1 只有 snapshot，release 里根本不存在，index() 会抛 ValueError。
-    kept = [v for v in ids if version_tuple(v) >= BASELINE_TUPLE]   # 新 -> 旧
+    kept = [v for v in ids if version_tuple(v) >= BASELINE_TUPLE and v not in EXCLUDE_RELEASES]   # 新 -> 旧
     urls = {v["id"]: v["url"] for v in rel}
     return list(reversed(kept)), urls           # 旧 -> 新
 

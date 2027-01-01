@@ -40,8 +40,9 @@ public final class Redactor {
          "token", "access_token", "skey", "p_skey", "sig", "signature", "key",
          "musickey", "music_key", "secret", "cookie", "set-cookie", "authorization",
          "proxy-authorization", "MUSIC_U", "MUSIC_A", "__csrf", "NMTID", "__remember_me",
-         "dfid", "mid", "guid", "mac", "webgl", "webglhash", "webgl_hash", "device_token"
-   };
+         "dfid", "mid", "guid", "mac", "webgl", "webglhash", "webgl_hash", "device_token",
+         "phone",
+};
 
    private static final String KEY_GROUP = String.join("|", SENSITIVE_KEYS);
 
@@ -68,6 +69,30 @@ public final class Redactor {
       String out = HEADER_LINE.matcher(raw).replaceAll("$1: ***");
       out = QUERY_PAIR.matcher(out).replaceAll("$1***");
       out = BARE_PAIR.matcher(out).replaceAll("$1=***");
+      // body=<长载荷> 摘要化：保留前 6 字符 + 原长度（不放进 SENSITIVE_KEYS，避免误伤短 body）
+      java.util.regex.Matcher bm = java.util.regex.Pattern.compile("body=([A-Za-z0-9+/=_-]{20,})").matcher(out);
+      StringBuffer sb = new StringBuffer();
+      while (bm.find()) {
+         String v = bm.group(1);
+         bm.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(
+            "body=" + v.substring(0, 6) + "...<" + v.length() + " chars>"));
+      }
+      bm.appendTail(sb);
+      out = sb.toString();
+      // 结构化 JSON 响应里的头像 URL / 长昵称摘要：保留键名与长度，短值不动
+      java.util.regex.Matcher jm = java.util.regex.Pattern.compile(
+         "\"((?:k_|fx_)?nickname|pic|avatar|headpic|userid|uid)\"\\s*:\\s*\"([^\"]{4,})\"").matcher(out);
+      StringBuffer jb = new StringBuffer();
+      while (jm.find()) {
+         String jk = jm.group(1);
+         String jv = jm.group(2);
+         String jh = jv.substring(0, java.lang.Math.min(8, jv.length()));
+         jm.appendReplacement(jb, java.util.regex.Matcher.quoteReplacement(
+            "\"" + jk + "\":\"" + jh + "...<" + jv.length() + " chars>\""));
+      }
+      jm.appendTail(jb);
+      out = jb.toString();
+
       return out;
    }
 
@@ -80,6 +105,7 @@ public final class Redactor {
          return uri(URI.create(raw));
       } catch (Exception ignored) {
          return message(raw);
+      
       }
    }
 

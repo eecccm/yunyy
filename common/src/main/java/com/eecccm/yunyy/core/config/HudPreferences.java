@@ -68,6 +68,7 @@ public final class HudPreferences {
          shown = Boolean.parseBoolean(p.getProperty("shown", "true"));
       } catch (Exception e) {
          TraceLog.warn("无法读取 HUD 配置，已使用默认值", e);
+      
       }
    }
 
@@ -145,6 +146,7 @@ public final class HudPreferences {
          }
       } catch (IOException e) {
          TraceLog.warn("无法保存 HUD 配置", e);
+      
       }
       dirty = false;
       snapshot();
@@ -156,6 +158,7 @@ public final class HudPreferences {
          return Math.max(min, Math.min(max, v));
       } catch (Exception e) {
          return fallback;
+      
       }
    }
 

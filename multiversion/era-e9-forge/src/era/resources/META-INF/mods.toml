@@ -1,0 +1,12 @@
+modLoader="javafml"
+loaderVersion="[53,)"
+license="GPL-3.0 with linking exception"
+
+[[mods]]
+modId="yunyy"
+version="1.0.0"
+displayName="云音乐"
+description="云音乐网易同步模组：在游戏内同步与播放网易云音乐，支持二维码登录、播放队列、快捷键与暂停同步。"
+authors="eecccm"
+logoFile="assets/yunyy/icon.png"
+credits="eecccm 与 AI 协作开发，部分内容由 AI 辅助生成；基于 cloudmusic-sync (MIT, Copyright (c) doorbi) 重构扩展，派生部分依 MIT 保留版权，详见 jar 内 LICENSE-MIT"

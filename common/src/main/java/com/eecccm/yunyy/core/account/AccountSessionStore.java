@@ -116,19 +116,22 @@ public final class AccountSessionStore {
                credential = "";
                TraceLog.warn("保险箱不可用，凭证未加载；请重新登录");
                return;
-            }
+            
+      }
             try {
                credential = vault.decrypt(encrypted, "credential", "account.cookie");
             } catch (Exception e) {
                FAILED_FIELDS.add("cookieEnc");
                credential = "";
                TraceLog.warn("凭据与本机不匹配或已损坏，请重新登录");
-            }
+            
+      }
          } else {
             credential = "";
          }
       } catch (Exception e) {
          TraceLog.warn("无法读取本地网易云登录状态");
+      
       }
    }
 
@@ -142,6 +145,7 @@ public final class AccountSessionStore {
       } catch (Exception e) {
          TraceLog.warn("凭证加密失败，字段不会写入");
          return "";
+      
       }
    }
 
@@ -250,8 +254,10 @@ public final class AccountSessionStore {
       } catch (InterruptedException e) {
          Thread.currentThread().interrupt();
          throw new CancellationException("Stream request cancelled by a newer playback task");
+      
       } catch (VendorException ve) {
          throw ve;
+      
       } catch (Exception e) {
          Throwable root = e;
          while (root.getCause() != null) {
@@ -289,7 +295,8 @@ public final class AccountSessionStore {
             try {
                persist();
             } catch (IOException ignored) {
-            }
+            
+      }
          }
          return state;
       });
@@ -316,7 +323,8 @@ public final class AccountSessionStore {
             credential = "";
             displayName = "";
             throw new VendorException(VendorError.UNKNOWN, e);
-         }
+         
+      }
       });
    }
 
@@ -327,6 +335,7 @@ public final class AccountSessionStore {
       try {
          Files.deleteIfExists(SESSIONS_FILE);
       } catch (IOException ignored) {
+      
       }
       // 说明：历史版本曾用 yunyy-account.key 存放本地凭证加密密钥，该路径在新版已废弃（密钥统一由 vault/root.secret 派生）。旧文件若存在也不影响功能，无需清理。
    }
@@ -348,6 +357,7 @@ public final class AccountSessionStore {
          return new Profile(false, "", 0);
       } catch (Exception e) {
          return new Profile(false, "", 0);
+      
       }
    }
 
@@ -410,9 +420,11 @@ public final class AccountSessionStore {
             return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(result));
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_LOAD_FAILED, e, MusicVendor.NETEASE.label);
-         }
+         
+      }
       });
    }
 
@@ -473,9 +485,11 @@ public final class AccountSessionStore {
             return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(fallback));
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.SEARCH_FAILED, e, MusicVendor.NETEASE.label);
-         }
+         
+      }
       });
    }
 
@@ -521,9 +535,11 @@ public final class AccountSessionStore {
             return new Contents(playlist.get("name").getAsString(), tracks);
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_TRACKS_FAILED, e, MusicVendor.NETEASE.label);
-         }
+         
+      }
       });
    }
 
@@ -550,7 +566,8 @@ public final class AccountSessionStore {
                   }
                } catch (RuntimeException e) {
                   TraceLog.debug("跳过网易云返回的异常歌单歌曲元数据", e);
-               }
+               
+      }
             }
          }
       }
@@ -598,6 +615,7 @@ public final class AccountSessionStore {
       } catch (RuntimeException e) {
          TraceLog.debug("跳过网易云返回的异常搜索结果", e);
          return null;
+      
       }
    }
 
@@ -629,7 +647,8 @@ public final class AccountSessionStore {
             return mergeThreeLyrics(mainLrc, romaLrc, transLrc);
          } catch (Exception e) {
             return "";
-         }
+         
+      }
       });
    }
 
@@ -655,8 +674,8 @@ public final class AccountSessionStore {
          List<Long> times = new ArrayList<>();
          int lastEnd = -1;
          while (matcher.find()) {
-            long minutes = Long.parseLong(matcher.group(1));
-            long seconds = Long.parseLong(matcher.group(2));
+            long minutes = com.eecccm.yunyy.core.util.SafeParse.parseLong(matcher.group(1), 0L);
+            long seconds = com.eecccm.yunyy.core.util.SafeParse.parseLong(matcher.group(2), 0L);
             String fraction = matcher.group(3);
             long millis;
             if (fraction == null) {
@@ -664,13 +683,13 @@ public final class AccountSessionStore {
             } else {
                switch (fraction.length()) {
                   case 1:
-                     millis = Long.parseLong(fraction) * 100L;
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction, 0L) * 100L;
                      break;
                   case 2:
-                     millis = Long.parseLong(fraction) * 10L;
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction, 0L) * 10L;
                      break;
                   default:
-                     millis = Long.parseLong(fraction.substring(0, 3));
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction.substring(0, 3), 0L);
                      break;
                }
             }
@@ -808,7 +827,8 @@ public final class AccountSessionStore {
             } catch (IllegalArgumentException invalidLoc) {
                MemoryWipe.wipe(body);
                return SafeHttpClient.wrapString(resp, "");
-            }
+            
+      }
             if (!allowRedirect(next, current)) {
                TraceLog.warn("拒绝不安全的重定向：{} -> {}（跨源剥离 Cookie，仅限 https 或音频 CDN）",
                      redactUri(origin), redactUri(next));
@@ -944,7 +964,8 @@ public final class AccountSessionStore {
          try (BufferedReader rd = Files.newBufferedReader(SESSIONS_FILE, StandardCharsets.UTF_8)) {
             p.load(rd);   // 保留 FAILED_FIELDS 的磁盘原值，避免解密失败被覆盖（W9）
          } catch (Exception ignored) {
-         }
+         
+      }
       }
       if (!FAILED_FIELDS.contains("cookieEnc")) {
          String encrypted = encryptCredential(credential);

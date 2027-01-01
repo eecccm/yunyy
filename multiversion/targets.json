@@ -1,23 +1,15 @@
 {
  "meta": {
-  "baseline": "1.7.2",
+  "baseline": "1.7.10",
   "latest": "26.3",
-  "releaseCount": 84,
-  "targetCount": 151,
+  "releaseCount": 76,
+  "targetCount": 142,
   "generatedBy": "multiversion/tools/gen_targets.py"
  },
  "eras": [
   {
    "id": "e0a",
    "versions": [
-    "1.7.2",
-    "1.7.3",
-    "1.7.4",
-    "1.7.5",
-    "1.7.6",
-    "1.7.7",
-    "1.7.8",
-    "1.7.9",
     "1.7.10",
     "1.8",
     "1.8.1",
@@ -191,78 +183,6 @@
   }
  ],
  "targets": [
-  {
-   "id": "legacyfabric-1.7.2",
-   "mc": "1.7.2",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.3",
-   "mc": "1.7.3",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.4",
-   "mc": "1.7.4",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.5",
-   "mc": "1.7.5",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.6",
-   "mc": "1.7.6",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.7",
-   "mc": "1.7.7",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.8",
-   "mc": "1.7.8",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": 604
-  },
-  {
-   "id": "legacyfabric-1.7.9",
-   "mc": "1.7.9",
-   "loader": "legacyfabric",
-   "loaderVersion": "0.15.11",
-   "era": "e0a",
-   "java": 8,
-   "yarnBuild": null
-  },
   {
    "id": "legacyfabric-1.7.10",
    "mc": "1.7.10",
@@ -837,15 +757,6 @@
    "loaderVersion": "0.19.5",
    "era": "e10",
    "java": 25,
-   "yarnBuild": null
-  },
-  {
-   "id": "forge-1.7.2",
-   "mc": "1.7.2",
-   "loader": "forge",
-   "loaderVersion": "10.12.2.1161",
-   "era": "e0a",
-   "java": 8,
    "yarnBuild": null
   },
   {

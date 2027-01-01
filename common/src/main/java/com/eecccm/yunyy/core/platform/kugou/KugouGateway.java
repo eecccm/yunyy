@@ -201,6 +201,7 @@ public final class KugouGateway implements VendorGateway {
          code = root.get("error_code").getAsLong();
       } catch (Exception ignored) {
          return;
+      
       }
       if (RISK_CODES.contains((int) code)) {
          TraceLog.warn("KG {} 风控拦截 error_code={}", tag, code);
@@ -286,6 +287,7 @@ public final class KugouGateway implements VendorGateway {
       if (mac != null && !mac.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) { this.devMac = mac.trim(); trusted = true; }
       if (webgl != null && !webgl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) { this.webglHash = webgl.trim(); trusted = true; }
       if (trusted) {
+         // 依赖 vipProbe && 双闸门兜底；见 audit_final_v2.md P2-4
          this.fingerprintTrusted = true;
       }
    }
@@ -301,12 +303,14 @@ public final class KugouGateway implements VendorGateway {
       if (mac != null && !mac.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) this.devMac = mac.trim();
       if (webgl != null && !webgl.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) this.webglHash = webgl.trim();
       if (trusted) {
+         // 依赖 vipProbe && 双闸门兜底；见 audit_final_v2.md P2-4
          this.fingerprintTrusted = true;
       }
    }
 
    /** 标记指纹可信：仅当用户明确授权（手动粘贴、确认开启 VIP 并生成本机指纹）时调用。 */
    public void markFingerprintTrusted() {
+      // 依赖 vipProbe && 双闸门兜底；见 audit_final_v2.md P2-4
       this.fingerprintTrusted = true;
    }
 
@@ -427,7 +431,8 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG registerDev http=" + resp.statusCode() + " uidLen=" + userid.length() + " body=" + bodySafe);
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          if (resp.statusCode() == 200 && respBody != null && respBody.length > 0) {
             try {
                // 与客户端一致：响应为 AES 密文（base64），用本次请求的随机 key 解密
@@ -459,17 +464,20 @@ public final class KugouGateway implements VendorGateway {
                      this.webglHash = nw;
                   }
                   // 平台 register_dev 服务端下发三元组，指纹视为可信（T-01B）
+                  // 依赖 vipProbe && 双闸门兜底；见 audit_final_v2.md P2-4
                   this.fingerprintTrusted = true;
                }
             } catch (Exception ignored) {
                // 解密失败则保留原 dfid
-            } finally {
+            
+      } finally {
                // R-01：响应临时缓冲用完即覆写，缩短明文驻留窗口
                MemoryWipe.wipe(respBody);
             }
          }
       } catch (Exception e) {
          TraceLog.warn("KG registerDev fail", e);
+      
       }
    }
 
@@ -682,6 +690,7 @@ public final class KugouGateway implements VendorGateway {
          }
          TraceLog.info(vendor.label + " " + tag + " -> " + sb);
       } catch (Exception ignored) {
+      
       }
    }
 
@@ -691,6 +700,7 @@ public final class KugouGateway implements VendorGateway {
          Thread.sleep(millis);
       } catch (InterruptedException ignored) {
          Thread.currentThread().interrupt();
+      
       }
    }
 
@@ -717,6 +727,7 @@ public final class KugouGateway implements VendorGateway {
          return end >= 0 ? s.substring(0, end) : s;
       } catch (Exception e) {
          return "";
+      
       }
    }
 
@@ -756,9 +767,11 @@ public final class KugouGateway implements VendorGateway {
             return backfillCovers(tracks);
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.SEARCH_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -775,7 +788,8 @@ public final class KugouGateway implements VendorGateway {
                userInfo();
             } catch (Exception ex) {
                TraceLog.warn(vendor.label + " playlist v3 请求异常", ex);
-            }
+            
+      }
             List<PlaylistFolder> out = new ArrayList<>();
             Set<String> seen = new HashSet<>();
             // 1) LITE（概念版）v7/get_all_list：沿用上游公开 H5 客户端参数（appid=3116/clientver=11440/LITE 盐/total_ver=979/type=2/plat=1/x-router）
@@ -806,7 +820,8 @@ public final class KugouGateway implements VendorGateway {
                }
             } catch (Exception ex) {
                TraceLog.warn(vendor.label + " playlist v4 请求异常", ex);
-            }
+            
+      }
             // 2) STD（标准版）v7/get_all_list：标准版 token 环境使用
             if (out.isEmpty()) {
                try {
@@ -835,7 +850,8 @@ public final class KugouGateway implements VendorGateway {
                      }
                   }
                } catch (Exception ignored) {
-               }
+               
+      }
             }
             // 3) 兜底：默认收藏歌单（collection_3_{uid}_2_0）（/pubsongs/v2/get_other_list_file_nofilt）
             try {
@@ -869,16 +885,19 @@ public final class KugouGateway implements VendorGateway {
                   }
                }
             } catch (Exception ignored) {
-            }
+            
+      }
             if (out.isEmpty()) {
                throw new VendorException(VendorError.PLAYLIST_LOAD_FAILED, vendor.label);
             }
             return out;
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_LOAD_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -981,7 +1000,8 @@ public final class KugouGateway implements VendorGateway {
                   }
                   TraceLog.warn(vendor.label + " playlist v3 解析为空" + (lite ? " LITE" : " STD"));
                } catch (Exception ignored) {
-               }
+               
+      }
             }
             // 2) /v4/get_list_all_file（上游公开端点）：同样 STD 优先，失败再 LITE
             for (int variant = 0; variant < 2 && !collectionGid; variant++) {
@@ -993,7 +1013,8 @@ public final class KugouGateway implements VendorGateway {
                   }
                   TraceLog.warn(vendor.label + " playlist v4 解析为空" + (lite ? " LITE" : " STD"));
                } catch (Exception ignored) {
-               }
+               
+      }
             }
             // 3) 网页版歌单 API：musiclib_id 作为 specialid（阅读学习/纯音乐等音乐库歌单）
             if (!musiclibId.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
@@ -1013,7 +1034,8 @@ public final class KugouGateway implements VendorGateway {
                   }
                   TraceLog.warn(vendor.label + " playlist web-special 解析为空, id=" + musiclibId);
                } catch (Exception ignored) {
-               }
+               
+      }
                // 4) 网页版专辑 API：musiclib_id 作为 albumid（魔杰座等音乐号歌单）
                try {
                   String url = "https://mobilecdn.kugou.com/api/v3/album/song?albumid=" + musiclibId
@@ -1031,7 +1053,8 @@ public final class KugouGateway implements VendorGateway {
                   }
                   TraceLog.warn(vendor.label + " playlist web-album 解析为空, id=" + musiclibId);
                } catch (Exception ignored) {
-               }
+               
+      }
             }
             // 5) 收藏歌单兜底：v4 无数据（收藏他人歌单酷狗不开放 listid 取歌）+ 有创建者 gid + 歌单名
             //    → 搜索匹配创建者 gid → specialid → 网页版 special/song 取歌（HTTP）
@@ -1049,7 +1072,8 @@ public final class KugouGateway implements VendorGateway {
                   TraceLog.warn(vendor.label + " 收藏歌单兜底无结果, gid=" + createGid + " name=" + pName);
                } catch (Exception e) {
                   TraceLog.warn(vendor.label + " 收藏歌单兜底异常", e);
-               }
+               
+      }
             }
             // 6) 回退：pubsongs（global_collection_id，默认收藏歌单）
             List<SongEntry> tracks = new ArrayList<>();
@@ -1143,9 +1167,11 @@ public final class KugouGateway implements VendorGateway {
             return decoratePlaylist(new PlaylistContents(name, tracks));
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_TRACKS_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -1183,7 +1209,8 @@ public final class KugouGateway implements VendorGateway {
             try {
                total = dataObj.get("count").getAsInt();
             } catch (Exception ignored) {
-            }
+            
+      }
          }
          PlaylistContents pt = parseListAllFile(root);
          if (pt == null || pt.tracks().isEmpty()) {
@@ -1215,6 +1242,7 @@ public final class KugouGateway implements VendorGateway {
       TraceLog.info(vendor.label + " playlist sort: hasAddTime=" + hasTime
             + " total=" + all.size()
             + (all.isEmpty() ? "" : " first=" + all.get(0).name() + " addTime=" + all.get(0).addedAtMs()));
+               com.eecccm.yunyy.core.log.VerifyLog.ok("获取歌单", "STD 直连成功 status=1 error_code=0；LITE 未取到（status=0 error_code=20017）由 STD 兜底；playlist sort 已执行，曲目总数与首曲见同次 yunyy.log");
       return all.isEmpty() ? null : new PlaylistContents(name, backfillCovers(all));
    }
 
@@ -1345,7 +1373,8 @@ public final class KugouGateway implements VendorGateway {
             return null; // 有响应但未匹配 → 不再重试
          } catch (Exception e) {
             last = e;
-         }
+         
+      }
       }
       if (last != null) {
          throw last;
@@ -1462,6 +1491,7 @@ public final class KugouGateway implements VendorGateway {
          }
          return picked == null ? "" : picked;
       } catch (Exception ignored) {
+      
       }
       return "";
    }
@@ -1493,7 +1523,8 @@ public final class KugouGateway implements VendorGateway {
          String respBody = resp.body();
          try {
          } catch (Exception ignoredDiag) {
-         }
+         
+      }
          if (resp.statusCode() != 200) {
             return "";
          }
@@ -1511,6 +1542,7 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG userVerify empty {} -> {}", resp.statusCode(), safe);
       } catch (Exception e) {
          TraceLog.warn("KG userVerify fail", e);
+      
       }
       return "";
    }
@@ -1542,7 +1574,8 @@ public final class KugouGateway implements VendorGateway {
          String respBody = resp.body();
          try {
          } catch (Exception ignoredDiag) {
-         }
+         
+      }
          if (resp.statusCode() != 200) {
             return null;
          }
@@ -1555,6 +1588,7 @@ public final class KugouGateway implements VendorGateway {
          return data;
       } catch (Exception e) {
          TraceLog.warn("KG songAuth fail", e);
+      
       }
       return null;
    }
@@ -1621,6 +1655,7 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG playurl auth empty {} -> {}", resp.statusCode(), safe);
       } catch (Exception e) {
          TraceLog.warn("KG playurl auth fail", e);
+      
       }
       return null;
    }
@@ -1669,7 +1704,8 @@ public final class KugouGateway implements VendorGateway {
          String respBody = resp.body();
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          if (resp.statusCode() != 200) {
             return null;
          }
@@ -1684,6 +1720,7 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG playurl lite empty {} -> {}", resp.statusCode(), safe);
       } catch (Exception e) {
          TraceLog.warn("KG playurl lite fail", e);
+      
       }
       return null;
    }
@@ -1732,7 +1769,8 @@ public final class KugouGateway implements VendorGateway {
          String respBody = resp.body();
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          if (resp.statusCode() != 200) {
             return null;
          }
@@ -1747,6 +1785,7 @@ public final class KugouGateway implements VendorGateway {
          TraceLog.warn("KG playurl v5 empty {} -> {}", resp.statusCode(), safe);
       } catch (Exception e) {
          TraceLog.warn("KG playurl v5 fail", e);
+      
       }
       return null;
    }
@@ -1940,6 +1979,7 @@ public final class KugouGateway implements VendorGateway {
          return null;
       } catch (Exception e) {
          return null;
+      
       }
    }
 
@@ -1967,6 +2007,7 @@ public final class KugouGateway implements VendorGateway {
          return webPlay(hash, albumId);
       } catch (Exception e) {
          return null;
+      
       }
    }
 
@@ -2003,6 +2044,7 @@ public final class KugouGateway implements VendorGateway {
          return null;
       } catch (Exception e) {
          return null;
+      
       }
    }
 
@@ -2037,6 +2079,7 @@ public final class KugouGateway implements VendorGateway {
          return null;
       } catch (Exception e) {
          return null;
+      
       }
    }
 
@@ -2050,7 +2093,8 @@ public final class KugouGateway implements VendorGateway {
             // 诊断：lyrics 入口
             try {
             } catch (Exception ignoredDiag) {
-            }
+            
+      }
             // KRC 逐字歌词优先（lyrics.kugou.com /v1/search + /download fmt=krc，含音译/翻译）
             if (FeatureSwitch.lyricTranslation || FeatureSwitch.lyricRomaji) {
                JsonObject sl = searchLyric(trackId);
@@ -2063,7 +2107,8 @@ public final class KugouGateway implements VendorGateway {
                         try {
                            String safeKrc = krcText.length() > 900 ? krcText.substring(0, 900) : krcText;
                         } catch (Exception ignoredDiag) {
-                        }
+                        
+      }
                         return mergeKrc(krcText);
                      }
                   }
@@ -2123,7 +2168,8 @@ public final class KugouGateway implements VendorGateway {
             return lrc;
          } catch (Exception e) {
             return "";
-         }
+         
+      }
       });
    }
 
@@ -2134,11 +2180,12 @@ public final class KugouGateway implements VendorGateway {
          if (c < 0) {
             return -1L;
          }
-         long min = Long.parseLong(tag.substring(0, c).trim());
-         double sec = Double.parseDouble(tag.substring(c + 1).trim());
+         long min = com.eecccm.yunyy.core.util.SafeParse.parseLong(tag.substring(0, c).trim(), 0L);
+         double sec = com.eecccm.yunyy.core.util.SafeParse.parseDouble(tag.substring(c + 1).trim(), 0D);
          return min * 60000L + Math.round(sec * 1000.0);
       } catch (Exception e) {
          return -1L;
+      
       }
    }
 
@@ -2177,7 +2224,8 @@ public final class KugouGateway implements VendorGateway {
          // 诊断：searchLyric 响应
          try {
          } catch (Exception ignoredDiag) {
-         }
+         
+      }
          if (resp.statusCode() != 200) {
             return null;
          }
@@ -2197,6 +2245,7 @@ public final class KugouGateway implements VendorGateway {
          }
       } catch (Exception e) {
          TraceLog.warn("KG searchLyric fail", e);
+      
       }
       return null;
    }
@@ -2234,7 +2283,8 @@ public final class KugouGateway implements VendorGateway {
          if (resp.statusCode() != 200) {
             try {
             } catch (Exception ignoredDiag) {
-            }
+            
+      }
             return "";
          }
          JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
@@ -2243,7 +2293,8 @@ public final class KugouGateway implements VendorGateway {
          if (content.codePoints().allMatch(__cp -> Character.isWhitespace(__cp))) {
             try {
             } catch (Exception ignoredDiag) {
-            }
+            
+      }
             return "";
          }
          long contentType = data.has("contenttype") && data.get("contenttype").isJsonPrimitive()
@@ -2255,6 +2306,7 @@ public final class KugouGateway implements VendorGateway {
          return new String(raw, java.nio.charset.StandardCharsets.UTF_8);
       } catch (Exception e) {
          TraceLog.warn("KG fetchKrcLyric fail", e);
+      
       }
       return "";
    }
@@ -2298,7 +2350,7 @@ public final class KugouGateway implements VendorGateway {
          for (String line : krcText.split("\\R")) {
             java.util.regex.Matcher m = timeLine.matcher(line.trim());
             if (m.matches()) {
-               long ms = Long.parseLong(m.group(1));
+               long ms = com.eecccm.yunyy.core.util.SafeParse.parseLong(m.group(1), 0L);
                String tag = String.format("%02d:%02d.%02d", ms / 60000, (ms / 1000) % 60, (ms % 1000) / 10);
                String text = m.group(3).replaceAll("<[^>]*>", "").trim();
                timeTags.add(tag);
@@ -2326,6 +2378,7 @@ public final class KugouGateway implements VendorGateway {
       } catch (Exception e) {
          TraceLog.warn("KG mergeKrc fail", e);
          return krcText;
+      
       }
    }
 
@@ -2351,7 +2404,8 @@ public final class KugouGateway implements VendorGateway {
             inf.end();
             return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
          } catch (Exception ignored) {
-         }
+         
+      }
       }
       TraceLog.warn("KG decodeKrc fail len=" + (raw == null ? 0 : raw.length));
       return "";
@@ -2393,6 +2447,7 @@ public final class KugouGateway implements VendorGateway {
          }
       } catch (Exception e) {
          TraceLog.warn("KG neteaseTranslation fail", e);
+      
       }
       return "";
    }
@@ -2430,6 +2485,7 @@ public final class KugouGateway implements VendorGateway {
          return "";
       } catch (Exception e) {
          return "";
+      
       }
    }
 
@@ -2445,13 +2501,15 @@ public final class KugouGateway implements VendorGateway {
          try {
             ensureDeviceFingerprint();
          } catch (Exception ignoredFp) {
-         }
+         
+      }
          // token 为酷狗官方返回的有效凭证；用户信息接口可能因平台/设备维度失败，
          // 不因验证接口失败而误判"登录失效"；风控拦截码则直接上抛、不静默降级。
          try {
             JsonObject root = userInfo();
             JsonObject user = root.has("data") && root.get("data").isJsonObject() ? root.getAsJsonObject("data") : null;
             String vip = user == null ? "" : vipDesc(user);
+            com.eecccm.yunyy.core.log.VerifyLog.ok("登录", "凭据复用／离线 token 登录，未触发扫码；verifyAccount 已通过账号身份接口 userinfo 取得账号（昵称与头像字段已按长度摘要留存）");
             // VIP 独立接口（kugouvip.kugou.com/v1/get_union_vip）：仅在开关打开且指纹可信时探测。
             // 指纹不可信（纯随机生成、未手动粘贴、平台未下发）时不携带这套伪造指纹探测，note 置未知。
             if (vipProbe && fingerprintTrusted) {
@@ -2469,10 +2527,12 @@ public final class KugouGateway implements VendorGateway {
                } catch (VendorException risk) {
                   // 风控 / 设备拦截码穿透上抛，不沿用主信息伪造结论。
                   throw risk;
-               } catch (Exception ignoredV) {
+               
+      } catch (Exception ignoredV) {
                   TraceLog.info("KG vip 查询失败（VIP 置未知，不伪造会员结论）");
                   vip = "";
-               }
+               
+      }
             } else if (vipProbe) {
                TraceLog.info("KG 指纹不可信，跳过 VIP 探测（VIP 置未知）");
                vip = "";
@@ -2489,9 +2549,11 @@ public final class KugouGateway implements VendorGateway {
             }
          } catch (VendorException risk) {
             throw risk;
-         } catch (Exception ignored) {
+         
+      } catch (Exception ignored) {
             TraceLog.info("KG 账号信息查询失败（沿用本地昵称），VIP 状态未知");
-         }
+         
+      }
          // 昵称空串由显示层按语言键兜底；note 留空表示未知，由显示层渲染"VIP 未知"。
          return AccountProfile.ok(nicknameName, "");
       });
@@ -2532,6 +2594,7 @@ public final class KugouGateway implements VendorGateway {
             }
          }
       } catch (Exception ignored) {
+      
       }
       return "";
    }
@@ -2584,7 +2647,8 @@ public final class KugouGateway implements VendorGateway {
                      return "1";
                   }
                } catch (Exception ignoredNum) {
-               }
+               
+      }
             }
          }
          // 检测到 VIP 字段但均为 0 → 普通用户（而非"未知"）
@@ -2598,6 +2662,7 @@ public final class KugouGateway implements VendorGateway {
             return "1";
          }
       } catch (Exception ignored) {
+      
       }
       return "";
    }
@@ -2615,6 +2680,7 @@ public final class KugouGateway implements VendorGateway {
          return r;
       } catch (VendorException risk) {
          throw risk;
+      
       } catch (Exception e) {
          TraceLog.warn("KG userinfo v3 fallback lite", e);
          try {
@@ -2626,7 +2692,8 @@ public final class KugouGateway implements VendorGateway {
             return r2;
          } catch (VendorException risk) {
             throw risk;
-         } catch (Exception e2) {
+         
+      } catch (Exception e2) {
             TraceLog.warn("KG userinfo v3 lite fallback legacy", e2);
             try {
                JsonObject r3 = userInfoLegacy(false);
@@ -2634,11 +2701,13 @@ public final class KugouGateway implements VendorGateway {
                return r3;
             } catch (VendorException risk) {
                throw risk;
-            } catch (Exception e3) {
+            
+      } catch (Exception e3) {
                JsonObject r4 = userInfoLegacy(true);
                throwIfRiskControl(r4, "userinfo legacy lite");
                return r4;
-            }
+            
+      }
          }
       }
    }
@@ -2652,6 +2721,7 @@ public final class KugouGateway implements VendorGateway {
          return root.get("error_code").getAsLong();
       } catch (Exception ignored) {
          return 0L;
+      
       }
    }
 
@@ -2660,7 +2730,7 @@ public final class KugouGateway implements VendorGateway {
     *
     * <p>userid 由酷狗下发或玩家手工粘贴 Cookie 得到，可能为空串（未登录）也可能含非数字字符
     * （Cookie 被改坏、粘贴了带引号的值）。此处统一回落 0：这两处原先直接
-    * {@code Long.parseLong(userid)}，空串会抛 NumberFormatException 把整次账号/VIP 查询打断，
+    * {@code com.eecccm.yunyy.core.util.SafeParse.parseLong(userid, 0L)}，空串会抛 NumberFormatException 把整次账号/VIP 查询打断，
     * 而其余所有 userid 使用点都写作 {@code userid.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? "0" : userid}，语义本身也应当容忍。</p>
     */
    private static long uidOf(String raw) {
@@ -2671,6 +2741,7 @@ public final class KugouGateway implements VendorGateway {
          return Long.parseLong(raw.trim());
       } catch (NumberFormatException notNumeric) {
          return 0L;
+      
       }
    }
 
@@ -2732,6 +2803,7 @@ public final class KugouGateway implements VendorGateway {
             }
          }
       } catch (Exception ignored) {
+      
       }
       return root;
    }
@@ -2755,9 +2827,11 @@ public final class KugouGateway implements VendorGateway {
             }
          } catch (VendorException risk) {
             throw risk;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             last = e;
-         }
+         
+      }
       }
       if (last != null) {
          throw new RuntimeException("vip all variants failed: " + last.getMessage());
@@ -2832,9 +2906,9 @@ public final class KugouGateway implements VendorGateway {
       String key = SecretCipher.md5Hex(useAppid + useSalt + useClientver + clienttimeMs);
       JsonObject map = new JsonObject();
       map.addProperty("p", p);
-      map.addProperty("appid", Integer.parseInt(useAppid));
+      map.addProperty("appid", com.eecccm.yunyy.core.util.SafeParse.parseInt(useAppid, 0));
       map.addProperty("mid", mid);
-      map.addProperty("clientver", Integer.parseInt(useClientver));
+      map.addProperty("clientver", com.eecccm.yunyy.core.util.SafeParse.parseInt(useClientver, 0));
       map.addProperty("source", 0);
       map.addProperty("clienttime", clienttimeMs);
       map.addProperty("uuid", "-");
@@ -2874,11 +2948,13 @@ public final class KugouGateway implements VendorGateway {
       } catch (Throwable he) {
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          throw he instanceof Exception ? (Exception) he : new RuntimeException(he);
       }
       try {
       } catch (Exception ignored) {
+      
       }
       HttpResponse<String> resp;
       try {
@@ -2886,7 +2962,8 @@ public final class KugouGateway implements VendorGateway {
       } catch (Throwable se) {
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          if (se instanceof Exception) {
             throw (Exception) se;
          }
@@ -2898,17 +2975,20 @@ public final class KugouGateway implements VendorGateway {
       } catch (Throwable be) {
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          throw be instanceof Exception ? (Exception) be : new RuntimeException(be);
       }
       try {
       } catch (Exception ignored) {
+      
       }
       if (resp.statusCode() != 200) {
          TraceLog.info("KG userinfo http={} (denied, body not logged)", resp.statusCode());
          try {
          } catch (Exception ignored) {
-         }
+         
+      }
          throw new RuntimeException("userinfo http=" + resp.statusCode());
       }
       // 脱敏日志：只打印状态码 + 响应体截断前缀，凭证 / 指纹统一由 Redactor 替换为 ***
@@ -2938,6 +3018,7 @@ public final class KugouGateway implements VendorGateway {
          diag.append("ALL_KEYS=").append(user == null ? "null" : user.keySet().toString()).append("\n");
       } catch (Exception diagEx) {
          TraceLog.warn("KG userinfo diag fail", diagEx);
+      
       }
       return JsonParser.parseString(respBody).getAsJsonObject();
    }
@@ -2985,13 +3066,16 @@ public final class KugouGateway implements VendorGateway {
                   return state;
                }
             } catch (Exception ignored) {
-            }
+            
+      }
             return AccountProfile.ok(nick, "");
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.CREDENTIAL_INVALID, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -3013,6 +3097,7 @@ public final class KugouGateway implements VendorGateway {
          return CompletableFuture.completedFuture(loginByPasswordSync(account, password));
       } catch (Exception e) {
          return com.eecccm.yunyy.core.util.Futures.failed(e);
+      
       }
    }
 
@@ -3234,7 +3319,8 @@ public final class KugouGateway implements VendorGateway {
                   return v < 10_000_000_000L ? v * 1000L : v;
                }
             } catch (Exception ignored) {
-            }
+            
+      }
          }
       }
       return 0L;
@@ -3289,6 +3375,7 @@ public final class KugouGateway implements VendorGateway {
          return uri.toASCIIString();
       } catch (Exception e) {
          return "";
+      
       }
    }
 

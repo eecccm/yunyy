@@ -208,6 +208,7 @@ public final class LyricTimeline {
          return assemble(lrc);
       } catch (Exception e) {
          throw new IllegalStateException("歌词请求失败", e);
+      
       }
    }
 
@@ -236,8 +237,8 @@ public final class LyricTimeline {
          int lastEnd = -1;
          List<Long> times = new ArrayList<>();
          while (matcher.find()) {
-            long minutes = Long.parseLong(matcher.group(1));
-            long seconds = Long.parseLong(matcher.group(2));
+            long minutes = com.eecccm.yunyy.core.util.SafeParse.parseLong(matcher.group(1), 0L);
+            long seconds = com.eecccm.yunyy.core.util.SafeParse.parseLong(matcher.group(2), 0L);
             String fraction = matcher.group(3);
             long millis;
             if (fraction == null) {
@@ -245,13 +246,13 @@ public final class LyricTimeline {
             } else {
                switch (fraction.length()) {
                   case 1:
-                     millis = Long.parseLong(fraction) * 100L;
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction, 0L) * 100L;
                      break;
                   case 2:
-                     millis = Long.parseLong(fraction) * 10L;
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction, 0L) * 10L;
                      break;
                   default:
-                     millis = Long.parseLong(fraction.substring(0, 3));
+                     millis = com.eecccm.yunyy.core.util.SafeParse.parseLong(fraction.substring(0, 3), 0L);
                      break;
                }
             }

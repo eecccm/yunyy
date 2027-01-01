@@ -38,9 +38,9 @@ import com.eecccm.yunyy.mccore.client.PlaybackEngine;
 import com.eecccm.yunyy.mccore.client.SoloPlayback;
 import com.eecccm.yunyy.mccore.client.PlayQueue;
 import com.eecccm.yunyy.mccore.client.GainDevice;
+import com.eecccm.yunyy.mccore.client.MenuKeyCompat;
 import com.eecccm.yunyy.mccore.log.Slf4jTraceSink;
 import com.eecccm.yunyy.mccore.util.PacketIds;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -53,8 +53,8 @@ public final class YunyyModClient implements ClientModInitializer {
    private static boolean hadWorld;
    private static boolean menuKeyWasDown;
    private static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(PacketIds.id("music"));
-   // 默认键 U（KEYSYM 85）：打开音乐菜单仅支持 U 键或 /music 命令
-   private static final KeyMapping OPEN_MENU = new KeyMapping("key.yunyy.open_menu", InputConstants.Type.KEYSYM, 85, KEY_CATEGORY);
+   // 默认键 U：键码随 MC 版本不同（26.1/26.2 KEYSYM 85；26.3+ KEYBOARD 24），由 MenuKeyCompat 按运行版本选择
+   private static final KeyMapping OPEN_MENU = new KeyMapping("key.yunyy.open_menu", MenuKeyCompat.menuKeyCode(), KEY_CATEGORY);
 
    public void onInitializeClient() {
       TraceLog.bind(new Slf4jTraceSink());
@@ -88,10 +88,9 @@ public final class YunyyModClient implements ClientModInitializer {
                   }
                }
             }
-            // GLFW 物理按键兜底：不依赖 KeyMappingHelper 注册（26.2 与游戏内置 O 键冲突时注册可能失效）
+            // 原始按键状态兜底：不依赖 KeyMappingHelper 注册（26.2 与游戏内置 O 键冲突时注册可能失效）
             try {
-               long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
-               boolean down = win != 0L && org.lwjgl.glfw.GLFW.glfwGetKey(win, 85) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+               boolean down = MenuKeyCompat.isKeyDown(client);
                if (down && !menuKeyWasDown) {
                   net.minecraft.client.gui.screens.Screen cur = ScreenRegistry.current(client);
                   String n = cur == null ? "" : cur.getClass().getSimpleName().toLowerCase();

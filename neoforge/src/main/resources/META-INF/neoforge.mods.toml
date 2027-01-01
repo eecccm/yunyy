@@ -1,7 +1,8 @@
 modLoader="javafml"
-# FMLloader 版本取自本实例 fancymodloader loader-11.0.16.jar 的 Specification-Version（11），
-# 与 NeoForge 26.2 运行时的 FML 大版本严格对齐，不使用 [1,) 这种无约束下限。
-loaderVersion="[11,)"
+# FMLloader 版本取自 fancymodloader loader jar 的 Specification-Version（gradle.properties 的 neo_fml_major）：
+#   26.1 / 26.1.1 / 26.1.2 / 26.2 → 11，26.3 → 12。
+# 写成 [<大版本>,) 与该 FML 线对齐，不使用 [1,) 这种无约束下限。
+loaderVersion="[${neo_fml_major},)"
 license="GPL-3.0 with linking exception"
 
 [features.${mod_id}]

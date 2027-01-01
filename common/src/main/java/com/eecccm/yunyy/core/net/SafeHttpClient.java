@@ -113,7 +113,8 @@ public final class SafeHttpClient {
                next = current.uri().resolve(location);
             } catch (IllegalArgumentException invalidLoc) {
                return resp;
-            }
+            
+      }
             if (!permitDownloadTarget(next)) {
                TraceLog.warn("拒绝不安全的下载重定向：{} -> {}（https 或音频 CDN 白名单，内网除外）",
                      redactUri(current.uri()), redactUri(next));
@@ -183,7 +184,8 @@ public final class SafeHttpClient {
                   next = current.uri().resolve(location);
                } catch (IllegalArgumentException invalidLoc) {
                   return wrapString(resp, "");
-               }
+               
+      }
                if (!permitRedirect(next, current)) {
                   TraceLog.warn("拒绝不安全的重定向：{} -> {}（仅同源保留凭证；跨源仅限 https 或音频 CDN）",
                         redactUri(origin), redactUri(next));
@@ -203,7 +205,8 @@ public final class SafeHttpClient {
             return wrapString(resp, decodeText(resp, resp.body()));
          } catch (IOException e) {
             lastIo = e;
-         }
+         
+      }
       }
       if (lastIo == null) {
          TraceLog.warn("HTTP redirect limit exceeded (6 hops)");
@@ -239,7 +242,8 @@ public final class SafeHttpClient {
             text = strictDecode(raw, StandardCharsets.UTF_8);
          } catch (CharacterCodingException notUtf8) {
             text = new String(raw, Charset.forName("GBK"));
-         }
+         
+      }
       }
       if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
          text = text.substring(1);
@@ -268,6 +272,7 @@ public final class SafeHttpClient {
          return Charset.forName(matcher.group(1));
       } catch (IllegalArgumentException unknown) {
          return StandardCharsets.UTF_8;
+      
       }
    }
 
@@ -458,6 +463,7 @@ public final class SafeHttpClient {
          }
       } catch (NumberFormatException notIp) {
          return false;
+      
       }
       long a = v[0];
       if (a == 0L || a == 10L || a == 127L) {

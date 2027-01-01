@@ -71,6 +71,7 @@ public final class ServerPolicy {
          p.load(reader);
       } catch (Exception e) {
          TraceLog.warn("无法读取服务端配置，使用默认值", e);
+      
       }
       queueCap = clampInt(p.getProperty("queueCap", "500"), 1, 5000, 500);
       searchCooldown = clampLong(p.getProperty("searchCooldownMs", "750"), 0L, 60000L, 750L);
@@ -105,6 +106,7 @@ public final class ServerPolicy {
          }
       } catch (Exception e) {
          TraceLog.warn("无法写入服务端默认配置", e);
+      
       }
    }
 
@@ -114,6 +116,7 @@ public final class ServerPolicy {
          return Math.max(min, Math.min(max, v));
       } catch (Exception e) {
          return fallback;
+      
       }
    }
 
@@ -123,6 +126,7 @@ public final class ServerPolicy {
          return Math.max(min, Math.min(max, v));
       } catch (Exception e) {
          return fallback;
+      
       }
    }
 

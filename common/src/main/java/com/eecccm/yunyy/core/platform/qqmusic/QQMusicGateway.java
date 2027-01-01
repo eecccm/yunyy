@@ -167,9 +167,11 @@ public final class QQMusicGateway implements VendorGateway {
             return tracks;
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.SEARCH_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -236,9 +238,11 @@ public final class QQMusicGateway implements VendorGateway {
             return out;
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_LOAD_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -316,9 +320,11 @@ public final class QQMusicGateway implements VendorGateway {
             return new PlaylistContents(name, tracks);
          } catch (VendorException e) {
             throw e;
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             throw new VendorException(VendorError.PLAYLIST_TRACKS_FAILED, e, vendor.label);
-         }
+         
+      }
       });
    }
 
@@ -456,6 +462,7 @@ public final class QQMusicGateway implements VendorGateway {
                lyricText(root, "roma"), !str(root, "roma").codePoints().allMatch(__cp -> Character.isWhitespace(__cp)));
       } catch (Exception e) {
          return new LyricBundle("", "", "", false);
+      
       }
    }
 
@@ -624,6 +631,7 @@ public final class QQMusicGateway implements VendorGateway {
          return text.contains("[") && text.contains(":") ? text : "";
       } catch (Exception e) {
          return "";
+      
       }
    }
 
@@ -673,22 +681,23 @@ public final class QQMusicGateway implements VendorGateway {
          if (colon < 0) {
             return -1L;
          }
-         long minutes = Long.parseLong(tag.substring(0, colon).trim());
+         long minutes = com.eecccm.yunyy.core.util.SafeParse.parseLong(tag.substring(0, colon).trim(), 0L);
          String rest = tag.substring(colon + 1).trim();
          int dot = rest.indexOf('.');
          if (dot < 0) {
             dot = rest.indexOf(':');
          }
          if (dot < 0) {
-            return minutes * 60000L + Long.parseLong(rest) * 1000L;
+            return minutes * 60000L + com.eecccm.yunyy.core.util.SafeParse.parseLong(rest, 0L) * 1000L;
          }
-         long seconds = Long.parseLong(rest.substring(0, dot).trim());
+         long seconds = com.eecccm.yunyy.core.util.SafeParse.parseLong(rest.substring(0, dot).trim(), 0L);
          String frac = rest.substring(dot + 1).trim();
-         long value = Long.parseLong(frac);
+         long value = com.eecccm.yunyy.core.util.SafeParse.parseLong(frac, 0L);
          long millis = frac.length() == 1 ? value * 100L : frac.length() == 2 ? value * 10L : value;
          return minutes * 60000L + seconds * 1000L + millis;
       } catch (Exception e) {
          return -1L;
+      
       }
    }
 
@@ -745,7 +754,8 @@ public final class QQMusicGateway implements VendorGateway {
             raw = SecretCipher.hexToBytes(field);
          } catch (Exception e2) {
             return field;
-         }
+         
+      }
       }
       String text = new String(raw, StandardCharsets.UTF_8);
       if (text.contains("[") && text.contains(":")) {
@@ -774,6 +784,7 @@ public final class QQMusicGateway implements VendorGateway {
             return s;
          }
       } catch (Exception ignored) {
+      
       }
       return "";
    }
@@ -812,7 +823,8 @@ public final class QQMusicGateway implements VendorGateway {
             return AccountProfile.ok(nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? uin : nickname, "");
          } catch (VendorException e) {
             return AccountProfile.fail(e.code(), e.args());
-         } catch (Exception e) {
+         
+      } catch (Exception e) {
             TraceLog.warn("{} 账号校验失败：{}", vendor.label, e.getMessage());
             return AccountProfile.ok(nickname.codePoints().allMatch(__cp -> Character.isWhitespace(__cp)) ? uin : nickname, "");
          }
@@ -1099,6 +1111,7 @@ public final class QQMusicGateway implements VendorGateway {
          return ("zzc" + part1 + b64p + part2).toLowerCase();
       } catch (Exception e) {
          throw new IllegalStateException("zzc_sign 失败", e);
+      
       }
    }
 
@@ -1190,11 +1203,13 @@ public final class QQMusicGateway implements VendorGateway {
       try {
          return e.getAsLong();
       } catch (Exception ignored) {
+      
       }
       try {
          return Math.round(e.getAsDouble());
       } catch (Exception ignored) {
          return 0L;
+      
       }
    }
 
@@ -1345,6 +1360,7 @@ public final class QQMusicGateway implements VendorGateway {
          return trusted ? uri.toASCIIString() : "";
       } catch (Exception e) {
          return "";
+      
       }
    }
 

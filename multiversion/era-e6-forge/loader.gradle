@@ -2,17 +2,17 @@
 // 覆盖的 MC 版本见 gradle.properties 的 targets 项。
 
 
-// 按 mcVersion 查逐版本参数表；-P 显式传入优先。
+// 按 mcVersion 查逐版本参数表；表无此项时回退 gradle.properties 全局默认。
 def mc = project.findProperty('mcVersion')
 def mcKey = mc.toString().replace('.', '_')
-def lv = project.findProperty('loaderVersion')
-if (lv == null) { lv = project.findProperty("mcv_${mcKey}_loaderVersion") }
-def yb = project.findProperty('yarnBuild')
-if (yb == null) { yb = project.findProperty("mcv_${mcKey}_yarnBuild") }
-def nf = project.findProperty('neoforgeVersion')
-if (nf == null) { nf = project.findProperty("mcv_${mcKey}_neoforgeVersion") }
-def snap = project.findProperty('forgeSnapshot')
-if (snap == null) { snap = project.findProperty("mcv_${mcKey}_forgeSnapshot") }
+def lv = project.findProperty("mcv_${mcKey}_loaderVersion")
+if (lv == null) { lv = project.findProperty('loaderVersion') }
+def yb = project.findProperty("mcv_${mcKey}_yarnBuild")
+if (yb == null) { yb = project.findProperty('yarnBuild') }
+def nf = project.findProperty("mcv_${mcKey}_neoforgeVersion")
+if (nf == null) { nf = project.findProperty('neoforgeVersion') }
+def snap = project.findProperty("mcv_${mcKey}_forgeSnapshot")
+if (snap == null) { snap = project.findProperty('forgeSnapshot') }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${mc}-${lv}"

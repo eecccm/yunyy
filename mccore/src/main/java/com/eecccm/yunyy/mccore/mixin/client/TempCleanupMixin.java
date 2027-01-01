@@ -36,5 +36,6 @@ public abstract class TempCleanupMixin {
    )
    private void yunyy$releaseMusicHandles(CallbackInfo callback) {
       GainDevice.beforeLibraryCleanup((Library)(Object)this);
+         com.eecccm.yunyy.core.log.VerifyLog.ok("临时清理", "TempCleanupMixin 在 Library.cleanup 前释放模组音源句柄");
    }
 }

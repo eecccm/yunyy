@@ -66,6 +66,7 @@ public final class AudioBridgeOptions {
       } catch (Exception e) {
          on = false;
          TraceLog.warn("无法读取音频代理配置，已使用直连", e);
+      
       }
    }
 
@@ -108,6 +109,7 @@ public final class AudioBridgeOptions {
          }
       } catch (IOException e) {
          TraceLog.warn("无法创建音频代理默认配置", e);
+      
       }
    }
 }

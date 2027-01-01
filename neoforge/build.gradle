@@ -62,7 +62,8 @@ processResources {
     filesMatching('META-INF/neoforge.mods.toml') {
         expand 'mod_id': mod_id, 'mod_name': mod_name, 'mod_version': mod_version,
                'mod_authors': mod_authors, 'mod_description': mod_description,
-               'minecraft_version': minecraft_version, 'neo_version_range': neo_version_range
+               'minecraft_version': minecraft_version, 'neo_version_range': neo_version_range,
+               'neo_fml_major': neo_fml_major
     }
 }
 

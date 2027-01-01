@@ -73,7 +73,7 @@ public final class VendorRegistry {
    private static volatile boolean vipProbe = false;
    /** VIP 开关持久化格式版本：旧文件里的 on 来自程序默认值而非用户选择，需一次性重置为关。 */
    private static final String VIP_SCHEMA_KEY = "vipcheck.schema";
-   private static final String VIP_SCHEMA = "2";
+   private static final String VIP_SCHEMA = "3";
    /** 解密失败字段：persist 必须保留其磁盘原值，绝不覆盖（W9）。 */
    private static final java.util.Set<String> FAILED_FIELDS =
          java.util.Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
@@ -323,7 +323,13 @@ public final class VendorRegistry {
          p.load(reader);
          current = MusicVendor.byTag(p.getProperty("active", "netease"));
          String vc = p.getProperty("vipcheck", "off");
-         if (!VIP_SCHEMA.equals(p.getProperty(VIP_SCHEMA_KEY, ""))) {
+         // 一次性复位：仅当已存 schema < 3 时重置为关。
+         // 写死 3 而非与当前 VIP_SCHEMA 比较：降级装回旧 jar(2)、或将来升到 4/5，
+         // 都不得再触发迁移，否则会把用户手动开启的 on 静默覆盖为 off。
+         int storedSchema = 0;
+         try { storedSchema = Integer.parseInt(p.getProperty(VIP_SCHEMA_KEY, "0").trim()); }
+         catch (NumberFormatException ignored) { }
+         if (storedSchema < 3) {
             vc = "off";
             migrated = true;
          }

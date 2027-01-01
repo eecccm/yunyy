@@ -38,3 +38,11 @@ multiversion/*.json.bak
 multiversion/tools/*.bak.py
 multiversion/tools/*.py.bak
 multiversion/targets.yml
+
+# ===== 本机离线工具 / 编辑备份（不入库）=====
+# tools/dist、tools/gradle-* 仅为本机离线 Gradle 发行版；*.lfbak / *.bak* / _backup_*/ 为编辑留底
+multiversion/tools/dist/
+multiversion/tools/gradle-*/
+*.lfbak
+*.bak*
+multiversion/**/_backup_*/

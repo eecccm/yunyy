@@ -110,7 +110,7 @@ processResources {
     filesMatching('META-INF/mods.toml') {
         expand 'mod_id': mod_id, 'mod_name': mod_name, 'mod_version': mod_version,
                'mod_authors': mod_authors, 'mod_description': mod_description,
-               'minecraft_version': minecraft_version
+               'minecraft_version': minecraft_version, 'forge_fml_major': forge_fml_major
     }
 }
 

@@ -37,6 +37,9 @@ public final class YunyyForgeMod {
    public YunyyForgeMod() {
       TraceLog.bind(new Slf4jTraceSink());
       com.eecccm.yunyy.core.path.StorageLocations.setConfigDir(FMLPaths.CONFIGDIR.get());
+      // 专属全量日志：绑定成功后输出一次带绝对路径的阅读提示
+      TraceLog.info("[STARTUP] 详细日志请阅读 {}",
+         TraceLog.bindFile(FMLPaths.CONFIGDIR.get().getParent().resolve("logs")));
       RuntimeRegistry.metaResolver = ServerCore::currentSongEntryMeta;
       ServerPolicy.load();
       ServerCore.net = ServerNetwork.INSTANCE;

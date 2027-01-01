@@ -37,6 +37,7 @@ public abstract class SyncPauseMixin {
    )
    private void yunyy$keepPaused(CallbackInfo callback) {
       if (GainDevice.preventUnpause((Channel)(Object)this)) {
+         com.eecccm.yunyy.core.log.VerifyLog.ok("暂停同步", "SyncPauseMixin 拦截 Channel.unpause 生效，暂停态保持");
          callback.cancel();
       }
    }

@@ -58,6 +58,7 @@ public final class SecretCipher {
          return bytesToHex(digest);
       } catch (Exception e) {
          throw new IllegalStateException(e);
+      
       }
    }
 
@@ -84,6 +85,7 @@ public final class SecretCipher {
          return cipher.doFinal(data.getBytes(StandardCharsets.UTF_8));
       } catch (Exception e) {
          throw new IllegalStateException(e);
+      
       }
    }
 
@@ -118,6 +120,7 @@ public final class SecretCipher {
          return new String(dec, StandardCharsets.UTF_8);
       } catch (Exception e) {
          throw new IllegalStateException(e);
+      
       }
    }
 
@@ -131,6 +134,7 @@ public final class SecretCipher {
          return bytesToHex(cipher.doFinal(data.getBytes(StandardCharsets.UTF_8))).toUpperCase();
       } catch (Exception e) {
          throw new IllegalStateException(e);
+      
       }
    }
 
@@ -141,6 +145,7 @@ public final class SecretCipher {
                .generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(base64PublicKey)));
       } catch (Exception e) {
          throw new IllegalStateException(e);
+      
       }
    }
 
@@ -163,6 +168,7 @@ public final class SecretCipher {
          return sb.toString().toUpperCase();
       } catch (Exception ex) {
          throw new IllegalStateException(ex);
+      
       }
    }
 
@@ -174,6 +180,7 @@ public final class SecretCipher {
       } catch (UnsupportedEncodingException impossible) {
          // UTF-8 是 JVM 规范强制支持的编码，这个分支不可达。
          throw new IllegalStateException(impossible);
+      
       }
    }
 

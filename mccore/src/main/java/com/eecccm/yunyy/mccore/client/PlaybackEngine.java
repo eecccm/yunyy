@@ -106,9 +106,11 @@ public final class PlaybackEngine {
          } catch (InterruptedException var21) {
             Thread.currentThread().interrupt();
             return;
-         } catch (CancellationException var22) {
+         
+      } catch (CancellationException var22) {
             return;
-         } catch (Exception var23) {
+         
+      } catch (Exception var23) {
             Throwable cause = unwrapDecoderException(var23);
             if (currentSong == localSong && !(cause instanceof CancellationException)) {
                playbackFailed = true;
@@ -308,7 +310,8 @@ public final class PlaybackEngine {
                   stream.close();
                } catch (Throwable var25) {
                   var28.addSuppressed(var25);
-               }
+               
+      }
 
                throw var28;
             }
@@ -400,7 +403,8 @@ public final class PlaybackEngine {
                player.close();
             } catch (Exception var2) {
                TraceLog.debug("后台关闭旧音频播放器失败", var2);
-            }
+            
+      }
          });
       }
    }
@@ -567,7 +571,8 @@ public final class PlaybackEngine {
             return URI.create(normalized);
          } catch (IllegalArgumentException var3) {
             throw new VendorException(VendorError.STREAM_RESOLVE_FAILED, var3);
-         }
+         
+      }
       } else {
          throw new VendorException(VendorError.STREAM_RESOLVE_FAILED);
       }
@@ -639,7 +644,8 @@ public final class PlaybackEngine {
             }
          } catch (NumberFormatException var6) {
             return false;
-         }
+         
+      }
 
          int first = octets[0];
          int second = octets[1];

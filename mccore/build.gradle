@@ -39,7 +39,7 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 25
+    options.release = 21
 }
 
 // mccore 不单独产出可分发 jar：其编译产物由 Forge/NeoForge 加载器模块在合并源码层时一并打包。

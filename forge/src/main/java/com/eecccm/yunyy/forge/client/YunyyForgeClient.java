@@ -32,6 +32,7 @@ import com.eecccm.yunyy.mccore.client.ClientNet;
 import com.eecccm.yunyy.mccore.client.ClientPacketHandlers;
 import com.eecccm.yunyy.mccore.client.GainDevice;
 import com.eecccm.yunyy.mccore.client.MainMenuScreen;
+import com.eecccm.yunyy.mccore.client.MenuKeyCompat;
 import com.eecccm.yunyy.mccore.client.PlayQueue;
 import com.eecccm.yunyy.mccore.client.PlaybackEngine;
 import com.eecccm.yunyy.mccore.client.ScreenRegistry;
@@ -39,7 +40,6 @@ import com.eecccm.yunyy.mccore.client.SoloPlayback;
 import com.eecccm.yunyy.mccore.client.SyncSnapshot;
 import com.eecccm.yunyy.mccore.log.Slf4jTraceSink;
 import com.eecccm.yunyy.mccore.util.PacketIds;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
@@ -55,13 +55,16 @@ import net.minecraftforge.fml.loading.FMLPaths;
  * <p>Forge 26.2 的 EventBus 7 不再支持 {@code @Mod.EventBusSubscriber} 那种「注解一把梭」的
  * 静态订阅（事件已改为 record 且各自持有独立 {@code BUS}），因此本类改为由
  * {@link #init()} 显式订阅，并由模组入口在 {@code Dist.CLIENT} 分支内调用。
+ *
+ * <p>按键 API 在 26.3 改名（Type.KEYSYM 85=U → Type.KEYBOARD 24=U，isKeyDown(Window,int) → isKeyDown(int)），
+ * 跨版本差异统一封装在 {@link MenuKeyCompat}，使同一份源码可同时编译 26.1 / 26.2 / 26.3。
  */
 public final class YunyyForgeClient {
    private static boolean hadWorld;
    private static boolean menuKeyWasDown;
    private static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(PacketIds.id("music"));
-   // 默认键 U（KEYSYM 85）：打开音乐菜单仅支持 U 键或 /music 命令
-   private static final KeyMapping OPEN_MENU = new KeyMapping("key.yunyy.open_menu", InputConstants.Type.KEYSYM, 85, KEY_CATEGORY);
+   // 默认键 U：键码与原始按键状态由 MenuKeyCompat 按运行版本选择（26.1/26.2: 85，26.3+: 24）
+   private static final KeyMapping OPEN_MENU = new KeyMapping("key.yunyy.open_menu", MenuKeyCompat.menuKeyCode(), KEY_CATEGORY);
 
    private YunyyForgeClient() {
    }
@@ -126,10 +129,9 @@ public final class YunyyForgeClient {
                }
             }
          }
-         // GLFW 物理按键兜底
+         // 原始按键状态兜底（26.3 为 isKeyDown(int)，26.1/26.2 为 isKeyDown(Window,int)，运行期按版本选择）
          try {
-            long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
-            boolean down = win != 0L && org.lwjgl.glfw.GLFW.glfwGetKey(win, 85) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            boolean down = MenuKeyCompat.isKeyDown(client);
             if (down && !menuKeyWasDown) {
                net.minecraft.client.gui.screens.Screen cur = ScreenRegistry.current(client);
                String n = cur == null ? "" : cur.getClass().getSimpleName().toLowerCase();
